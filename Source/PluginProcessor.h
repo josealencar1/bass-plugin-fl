@@ -22,6 +22,7 @@ namespace ParamIDs
 
 struct FactoryPreset
 {
+    const char* category;
     const char* name;
     float bass; bool on; float sat; int type; float sub; float freq; bool mono; float mix; float out;
     float harm; float punch; float duck;
@@ -52,6 +53,8 @@ public:
     int getCurrentProgram() override { return currentProgram; }
     void setCurrentProgram (int index) override;
     const juce::String getProgramName (int index) override;
+    static juce::String getPresetName (int index);
+    static juce::String getPresetCategory (int index);
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;

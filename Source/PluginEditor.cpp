@@ -787,8 +787,24 @@ SubforgeView::SubforgeView (SubforgeProcessor& p)
     addAndMakeVisible (listenButton);
 
     // presets
-    for (int i = 0; i < processor.getNumPrograms(); ++i)
-        presetBox.addItem (processor.getProgramName (i), i + 1);
+    {
+        // one submenu per style; the box shows just the preset name
+        juce::String cat;
+        juce::PopupMenu sub;
+        auto flush = [&]
+        {
+            if (cat.isNotEmpty())
+                presetBox.getRootMenu()->addSubMenu (cat, sub);
+            sub = {};
+        };
+        for (int i = 0; i < processor.getNumPrograms(); ++i)
+        {
+            const auto c = SubforgeProcessor::getPresetCategory (i);
+            if (c != cat) { flush(); cat = c; }
+            sub.addItem (i + 1, SubforgeProcessor::getPresetName (i));
+        }
+        flush();
+    }
     presetBox.setTooltip ("Presets prontos. Escolha um e ajuste a gosto.");
     presetBox.onChange = [this]
     {

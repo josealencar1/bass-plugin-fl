@@ -31,7 +31,7 @@ Para remover: **DESINSTALAR** no Manager, ou *Configurações › Aplicativos �
 | **FREQUÊNCIA** | Ponto de corte do grave, 60–250 Hz (também arrastável no analisador). |
 | **MIX / SAÍDA** | Paralelo e volume final. |
 | **MONO / OUVIR GRAVE** | Grave em mono; escutar só o grave. |
-| **Presets, A/B, tamanho da janela** | 12 presets, comparação A/B, janela redimensionável. |
+| **Presets, A/B, tamanho da janela** | 49 presets em 11 estilos (Funk, Trap, Drill, Phonk, Brasil, Latino, Eletrônica, Hip Hop, Baixo Elétrico, Mixagem), A/B, janela redimensionável. |
 
 ## Como funciona por dentro
 
