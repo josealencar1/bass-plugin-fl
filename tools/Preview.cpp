@@ -112,6 +112,10 @@ int main (int argc, char** argv)
     // ---- screenshots ------------------------------------------------------
     const double sr = 48000.0;
     auto dry = makeDemoBass (sr, 8.0);
+    if (argc > 2 && juce::String (argv[2]) == "--sine")   // analysis mode: pure 55 Hz tone at -12 dBFS
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < dry.getNumSamples(); ++i)
+                dry.setSample (c, i, 0.25f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 55.0 * i / sr));
 
     auto shot = [&] (int preset, bool on, const juce::String& name)
     {

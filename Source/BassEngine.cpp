@@ -109,7 +109,10 @@ void BassEngine::prepare (double sampleRate, int maxBlockSize, int numChannels)
     duckGrAtt  = onePoleCoef (0.002, hostRate);  // gain reduction ballistics
     duckGrRel  = onePoleCoef (0.090, hostRate);
     dcR        = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 5.0 / osRate);
-    toneCoef   = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 7000.0 / osRate);
+    // per-type tone: tape is dark, valve warm, fuzz bright and buzzy
+    toneCoefV  = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 6000.0 / osRate);
+    toneCoefT  = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 3200.0 / osRate);
+    toneCoefF  = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 10000.0 / osRate);
 
     const auto n = (size_t) numCh;
     dcX1.assign (n, 0.0f);  dcY1.assign (n, 0.0f);  toneZ.assign (n, 0.0f);
@@ -470,9 +473,13 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
         }
 
         // ---- 6. SATURACAO --------------------------------------------------
-        const float drive = fastDbToGain (s * maxDriveDb);
-        const float vBias = 0.25f * s;
+        // drive starts at +6 dB as soon as the knob leaves zero (so even low settings
+        // are audible on normal mix levels) and goes up to +36 dB
+        const float drive = fastDbToGain (6.0f * juce::jmin (1.0f, s * 10.0f) + s * maxDriveDb);
+        const float vBias = 0.2f + 0.3f * s;
         const float fBias = 0.35f * s;
+        const float octave = 0.45f * s;  // fuzz: rectified octave-up "buzz"
+        const float toneCoef = w0 * toneCoefV + w1 * toneCoefT + w2 * toneCoefF;
         const float wet   = juce::jlimit (0.0f, 1.0f, s * 4.0f);
 
         float pin = 0.0f, pout = 0.0f;
@@ -485,7 +492,11 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
             float y = 0.0f;
             if (w0 > 0.0f) y += w0 * shapeValve (z, vBias);
             if (w1 > 0.0f) y += w1 * shapeTape (z);
-            if (w2 > 0.0f) y += w2 * shapeFuzz (z * 1.5f, fBias);
+            if (w2 > 0.0f)
+            {
+                const float fz = shapeFuzz (z * 1.5f, fBias);
+                y += w2 * (fz + octave * std::abs (shapeTape (z * 0.5f)));
+            }
 
             // DC blocker (asymmetric shaping creates an offset)
             const float yb = y - dcX1[ci] + dcR * dcY1[ci];

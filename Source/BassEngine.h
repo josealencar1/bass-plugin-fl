@@ -77,7 +77,7 @@ public:
     double getSampleRate() const noexcept { return hostRate; }
 
     static constexpr float maxBoostDb        = 9.0f;
-    static constexpr float maxDriveDb        = 24.0f;
+    static constexpr float maxDriveDb        = 30.0f;
     static constexpr int   oversamplingOrder = 2; // 2^2 = 4x
 
 private:
@@ -139,7 +139,7 @@ private:
 
     // per-channel state for saturation
     std::vector<float> dcX1, dcY1, toneZ;
-    float dcR = 0.999f, toneCoef = 0.0f;
+    float dcR = 0.999f, toneCoefV = 0.0f, toneCoefT = 0.0f, toneCoefF = 0.0f;
 
     std::vector<float> lowTmp, highTmp, dryTmp, satTmp, wetTmp;
 
