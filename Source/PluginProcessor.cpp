@@ -268,6 +268,17 @@ void SubforgeProcessor::setStateInformation (const void* data, int sizeInBytes)
             currentProgram = juce::jlimit (0, numPresets - 1, (int) tree.getProperty ("preset", 0));
             uiScale = juce::jlimit (0.7f, 1.6f, (float) tree.getProperty ("uiScale", 1.0f));
             apvts.replaceState (tree);
+
+            // Switches and choices (MONO, OUVIR GRAVE, ON, tipo) may hold an in-between
+            // normalised value; replaceState skips them when the stored value already
+            // matches, so snap every parameter to its exact restored value.
+            for (auto* p : getParameters())
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+                {
+                    const float exact = rp->convertTo0to1 (rp->convertFrom0to1 (rp->getValue()));
+                    if (std::abs (exact - rp->getValue()) > 1.0e-6f)
+                        rp->setValueNotifyingHost (exact);
+                }
         }
 }
 
