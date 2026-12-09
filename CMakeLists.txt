@@ -115,7 +115,9 @@ if (HAZZARD_BUILD_MANAGER)
     juce_add_gui_app(SubforgeManager
         PRODUCT_NAME "SubforgeManager"
         COMPANY_NAME "Hazzard"
-        VERSION      "${PROJECT_VERSION}")
+        VERSION      "${PROJECT_VERSION}"
+        ICON_BIG     "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png"
+        ICON_SMALL   "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png")
     target_sources(SubforgeManager PRIVATE
         Source/Manager/Main.cpp
         Source/Manager/Updater.cpp

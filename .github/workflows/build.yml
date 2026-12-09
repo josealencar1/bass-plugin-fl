@@ -1,4 +1,4 @@
-name: Build Hazzard Bass
+name: Build Subforge
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   windows:
-    name: Windows VST3 (FL Studio)
+    name: Windows VST3 + Manager
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,30 +15,32 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -A x64
 
-      - name: Build plugin + tests
+      - name: Build plugin, Manager and tests
         run: cmake --build build --config Release --parallel
 
       - name: DSP tests
-        run: build\HazzardBassTests_artefacts\Release\HazzardBassTests.exe
+        run: build\SubforgeTests_artefacts\Release\SubforgeTests.exe
 
       - name: pluginval (strictness 10)
         shell: pwsh
         run: |
           Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval
-          .\pluginval\pluginval.exe --strictness-level 10 --validate-in-process --timeout-ms 900000 --validate "build\HazzardBass_artefacts\Release\VST3\Hazzard Bass.vst3"
+          .\pluginval\pluginval.exe --strictness-level 10 --validate-in-process --timeout-ms 900000 --validate "build\Subforge_artefacts\Release\VST3\Subforge.vst3"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item -Recurse "build\HazzardBass_artefacts\Release\VST3\Hazzard Bass.vst3" "dist\"
-          Copy-Item "COMO-INSTALAR.txt" "dist\"
+          New-Item -ItemType Directory -Force -Path pkg, dist | Out-Null
+          Copy-Item -Recurse "build\Subforge_artefacts\Release\VST3\Subforge.vst3" "pkg\"
+          Copy-Item "COMO-INSTALAR.txt" "pkg\"
+          Compress-Archive -Path pkg\* -DestinationPath dist\Subforge-VST3-Windows.zip
+          Copy-Item "build\SubforgeManager_artefacts\Release\SubforgeManager.exe" "dist\"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HazzardBass-Windows-VST3
+          name: Subforge-Windows
           path: dist
 
   linux:
@@ -52,7 +54,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build libasound2-dev libx11-dev \
             libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libfreetype-dev \
-            libfontconfig1-dev mesa-common-dev libgl1-mesa-dev xvfb
+            libfontconfig1-dev mesa-common-dev libgl1-mesa-dev libcurl4-openssl-dev xvfb
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -61,7 +63,7 @@ jobs:
         run: cmake --build build --parallel
 
       - name: DSP tests
-        run: ./build/HazzardBassTests_artefacts/Release/HazzardBassTests
+        run: ./build/SubforgeTests_artefacts/Release/SubforgeTests
 
       - name: pluginval (strictness 10)
         run: |
@@ -69,4 +71,46 @@ jobs:
           unzip -q pluginval.zip
           chmod +x pluginval
           xvfb-run -a ./pluginval --strictness-level 10 --validate-in-process --timeout-ms 900000 \
-            --validate "build/HazzardBass_artefacts/Release/VST3/Hazzard Bass.vst3"
+            --validate "build/Subforge_artefacts/Release/VST3/Subforge.vst3"
+
+  # Publishes a GitHub Release when the version in CMakeLists.txt is new.
+  # Subforge Manager on every PC reads the latest release and offers the update.
+  release:
+    name: Publish update
+    needs: [windows, linux]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: ver
+        run: |
+          v=$(sed -nE 's/^project\(Subforge VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/download-artifact@v4
+        if: steps.ver.outputs.exists == 'false'
+        with:
+          name: Subforge-Windows
+          path: dist
+
+      - name: Create release
+        if: steps.ver.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Subforge v${{ steps.ver.outputs.version }}
+
+          Como instalar: baixe o SubforgeManager.exe, abra e clique em INSTALAR.
+          Quem já tem o Subforge Manager recebe esta atualização automaticamente."
+          gh release create "v${{ steps.ver.outputs.version }}" \
+            dist/Subforge-VST3-Windows.zip dist/SubforgeManager.exe \
+            --target "${{ github.sha }}" \
+            --title "Subforge v${{ steps.ver.outputs.version }}" \
+            --notes "$notes"
