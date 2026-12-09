@@ -21,6 +21,7 @@ struct BassParams
     float mix        = 1.0f;    // 0..1   MIX
     float outputDb   = 0.0f;    // -18..+12 SAIDA
     float harmonics  = 0.3f;    // 0..1   HARMONICOS (bass audible on small speakers)
+    float harmColor  = 0.4f;    // 0..1   COR: 0 = redondo (pares) .. 1 = rasgado (impares)
     float punch      = 0.0f;    // -1..1  PUNCH (+ = harder attack, - = smoother)
     float duck       = 0.0f;    // 0..1   DUCK (bass ducks when the sidechain kick hits)
     bool  listen     = false;   //        OUVIR GRAVE (solo the processed low band)
@@ -111,7 +112,7 @@ private:
     juce::dsp::StateVariableTPTFilter<float> harmHighPass, harmLowPass;
     juce::dsp::StateVariableTPTFilter<float> subDetect, subLP1, subLP2, subHP; // mono
 
-    Smooth bassSm, satSm, enableSm, subSm, monoSm, mixSm, outSm, harmSm, punchSm, listenSm;
+    Smooth bassSm, satSm, enableSm, subSm, monoSm, mixSm, outSm, harmSm, colorSm, punchSm, listenSm;
     Smooth duckSm; // runs at host rate
     std::array<Smooth, 3> typeSm;
     SmoothMul freqSm;

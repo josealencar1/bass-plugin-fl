@@ -721,6 +721,8 @@ SubforgeView::SubforgeView (SubforgeProcessor& p)
                utf8 ("SUB: cria um sub-grave uma oitava abaixo da nota. Melhor em baixo de uma nota por vez."), true, 0.0);
     setupKnob (harmKnob, ParamIDs::harmonics, harmAtt,
                utf8 ("HARM\xc3\x94NICOS: faz o grave aparecer em celular, notebook e caixinha."), true, 30.0);
+    setupKnob (colorKnob, ParamIDs::harmColor, colorAtt,
+               utf8 ("COR: tipo dos harm\xc3\xb4nicos. Para a esquerda = redondo e quente. Para a direita = rasgado, corta mais no celular."), true, 40.0);
     setupKnob (punchKnob, ParamIDs::punch, punchAtt,
                utf8 ("PUNCH: para a direita = ataque mais forte. Para a esquerda = grave mais suave e cont\xc3\xadnuo."), true, 0.0);
     setupKnob (duckKnob, ParamIDs::duck, duckAtt,
@@ -741,7 +743,7 @@ SubforgeView::SubforgeView (SubforgeProcessor& p)
             const bool on = v > 0.5f;
             onButton.setToggleState (on, juce::dontSendNotification);
             offButton.setToggleState (! on, juce::dontSendNotification);
-            for (auto* k : { &bassKnob, &subKnob, &harmKnob })
+            for (auto* k : { &bassKnob, &subKnob, &harmKnob, &colorKnob })
                 k->setAlpha (on ? 1.0f : 0.4f);
         });
     onButton.onClick  = [this] { boostAtt->setValueAsCompleteGesture (1.0f); };
@@ -1148,9 +1150,9 @@ void SubforgeView::buildBackground()
     drawGlassPanel (g, meterPanel, utf8 ("N\xc3\x8dVEL"), {});
     drawGlassPanel (g, stripPanel, {}, {});
 
-    const String stripTitles[] = { "SUB", utf8 ("HARM\xc3\x94NICOS"), "PUNCH", "DUCK",
+    const String stripTitles[] = { "SUB", utf8 ("HARM\xc3\x94NICOS"), "COR", "PUNCH", "DUCK",
                                    utf8 ("FREQU\xc3\x8aNCIA"), "MIX", utf8 ("SA\xc3\x8d" "DA"), {} };
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
     {
         if (stripTitles[i].isNotEmpty())
         {
@@ -1292,19 +1294,19 @@ void SubforgeView::resized()
     outMeter.setBounds (m.withX (m.getX() + mw).withWidth (mw).toNearestInt());
     grMeter.setBounds (m.withX (m.getX() + 2.0f * mw).withWidth (mw).toNearestInt());
 
-    // bottom strip: 7 knobs + toggle column
+    // bottom strip: 8 knobs + toggle column
     stripPanel = R (24.0f, 500.0f, W - 48.0f, 106.0f);
-    const float toggleW = 150.0f;
-    const float knobW = (stripPanel.getWidth() - toggleW) / 7.0f;
-    for (int i = 0; i < 7; ++i)
+    const float toggleW = 146.0f;
+    const float knobW = (stripPanel.getWidth() - toggleW) / 8.0f;
+    for (int i = 0; i < 8; ++i)
         stripSlots[i] = stripPanel.withX (stripPanel.getX() + knobW * (float) i).withWidth (knobW);
-    stripSlots[7] = stripPanel.withX (stripPanel.getX() + knobW * 7.0f).withWidth (toggleW);
+    stripSlots[8] = stripPanel.withX (stripPanel.getX() + knobW * 8.0f).withWidth (toggleW);
 
-    juce::Slider* smalls[] = { &subKnob, &harmKnob, &punchKnob, &duckKnob, &freqKnob, &mixKnob, &outKnob };
-    for (int i = 0; i < 7; ++i)
-        smalls[i]->setBounds (stripSlots[i].withTrimmedTop (24.0f).withTrimmedBottom (4.0f).reduced (14.0f, 0.0f).toNearestInt());
+    juce::Slider* smalls[] = { &subKnob, &harmKnob, &colorKnob, &punchKnob, &duckKnob, &freqKnob, &mixKnob, &outKnob };
+    for (int i = 0; i < 8; ++i)
+        smalls[i]->setBounds (stripSlots[i].withTrimmedTop (24.0f).withTrimmedBottom (4.0f).reduced (12.0f, 0.0f).toNearestInt());
 
-    auto tcol = stripSlots[7].reduced (14.0f, 16.0f);
+    auto tcol = stripSlots[8].reduced (14.0f, 16.0f);
     monoButton.setBounds (tcol.removeFromTop (34.0f).toNearestInt());
     tcol.removeFromTop (6.0f);
     listenButton.setBounds (tcol.removeFromTop (34.0f).toNearestInt());

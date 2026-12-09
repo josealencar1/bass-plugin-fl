@@ -14,14 +14,13 @@ namespace
     }
 
     // Low band compressor
-    constexpr float compThresholdDb = -12.0f;
+    constexpr float compThresholdDb = -8.0f;
     constexpr float compKneeDb      = 6.0f;
 
     // Harmonic "bite"
     // the generator works on the bass normalised to its own envelope, so the amount of
     // overtones depends on the knob, not on how loud the bass is
-    constexpr float harmDrive  = 6.0f;
-    constexpr float harmBias   = 0.3f;
+    constexpr float rawDrive   = 4.0f;
     constexpr float harmAmount = 2.2f;   // at HARMONICOS 100 %
 
     // Punch / duck ranges
@@ -89,6 +88,7 @@ void BassEngine::prepare (double sampleRate, int maxBlockSize, int numChannels)
     outSm.reset (osRate, 0.05);
     enableSm.reset (osRate, 0.03);
     harmSm.reset (osRate, 0.05);
+    colorSm.reset (osRate, 0.05);
     punchSm.reset (osRate, 0.05);
     listenSm.reset (osRate, 0.03);
     duckSm.reset (hostRate, 0.05);
@@ -155,6 +155,7 @@ void BassEngine::reset()
     mixSm.setCurrentAndTargetValue (target.mix);
     outSm.setCurrentAndTargetValue (fastDbToGain (target.outputDb));
     harmSm.setCurrentAndTargetValue (target.harmonics);
+    colorSm.setCurrentAndTargetValue (target.harmColor);
     punchSm.setCurrentAndTargetValue (target.punch);
     listenSm.setCurrentAndTargetValue (target.listen ? 1.0f : 0.0f);
     duckSm.setCurrentAndTargetValue (target.duck);
@@ -332,13 +333,13 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
     mixSm.setTargetValue (target.mix);
     outSm.setTargetValue (fastDbToGain (juce::jlimit (-24.0f, 24.0f, target.outputDb)));
     harmSm.setTargetValue (target.harmonics);
+    colorSm.setTargetValue (target.harmColor);
     punchSm.setTargetValue (juce::jlimit (-1.0f, 1.0f, target.punch));
     listenSm.setTargetValue (target.listen ? 1.0f : 0.0f);
     for (int t = 0; t < 3; ++t)
         typeSm[(size_t) t].setTargetValue (target.satType == t ? 1.0f : 0.0f);
     freqSm.setTargetValue (juce::jlimit (40.0f, 400.0f, target.freqHz));
 
-    const float harmNorm = 1.0f / (harmDrive * (1.0f - std::tanh (harmBias) * std::tanh (harmBias)));
     const float invCh = 1.0f / (float) channels;
     const int factor = 1 << oversamplingOrder;
     const float invFactor = 1.0f / (float) factor;
@@ -356,6 +357,7 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
         const float w0 = typeSm[0].getNextValue(), w1 = typeSm[1].getNextValue(), w2 = typeSm[2].getNextValue();
         const float freq = freqSm.getNextValue();
         const float harm   = harmSm.getNextValue();
+        const float color  = colorSm.getNextValue();
         const float punch  = punchSm.getNextValue();
         const float listen = listenSm.getNextValue();
 
@@ -423,7 +425,7 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
                                  : relCoef * compEnv + (1.0f - relCoef) * peak;
 
         const float envDb = juce::Decibels::gainToDecibels (compEnv, -120.0f);
-        const float ratio = 1.0f + 3.0f * b;
+        const float ratio = 1.0f + 2.0f * b;
         const float slope = 1.0f / ratio - 1.0f;
         const float over  = envDb - compThresholdDb;
 
@@ -448,7 +450,13 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
             const float lb  = (low + subAdd) * lowGain;
 
             const float u  = lb * hInv;
-            const float nl = (shapeValve (harmDrive * u, harmBias) * harmNorm - u) * hEnv;
+            // COR: round = strongly asymmetric curve (mostly 2nd/4th harmonics, warm),
+            //      raw   = symmetric hard curve (3rd/5th/7th, gritty and cutting)
+            const float uc     = juce::jlimit (-1.5f, 1.5f, u);
+            const float u2     = uc * uc;
+            const float roundH = 1.2f * u2 + 0.4f * u2 * u2;   // even-only: 2nd + 4th (DC removed by the high-pass)
+            const float rawH   = shapeFuzz (rawDrive * u, 0.0f) * (1.0f / rawDrive) - u;
+            const float nl = (roundH + color * (rawH - roundH)) * hEnv;
             const float h  = harmLowPass.processSample (c, harmHighPass.processSample (c, nl));
 
             const float boosted = lb + h * harm * harmAmount;

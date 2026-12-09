@@ -195,7 +195,7 @@ private:
     PadButton offButton { "OFF", juce::Colour (0xffb8c0cc) };
     SegmentButton typeButtons[3];
 
-    juce::Slider subKnob, harmKnob, punchKnob, duckKnob, freqKnob, mixKnob, outKnob;
+    juce::Slider subKnob, harmKnob, colorKnob, punchKnob, duckKnob, freqKnob, mixKnob, outKnob;
     PadButton monoButton   { "MONO", juce::Colour (0xffffb21a), 13.0f };
     PadButton listenButton { "OUVIR GRAVE", juce::Colour (0xff3fc7ff), 12.0f };
 
@@ -213,12 +213,12 @@ private:
     LevelMeter inMeter { "IN", false }, outMeter { "OUT", false }, grMeter { "GR", true };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>
-        bassAtt, satAtt, subAtt, harmAtt, punchAtt, duckAtt, freqAtt, mixAtt, outAtt;
+        bassAtt, satAtt, subAtt, harmAtt, colorAtt, punchAtt, duckAtt, freqAtt, mixAtt, outAtt;
     std::unique_ptr<juce::ParameterAttachment> boostAtt, typeAtt, monoAtt, listenAtt;
 
     juce::Image background;
     juce::Rectangle<float> bassPanel, boostPanel, satPanel, meterPanel, stripPanel, spectrumPanel;
-    juce::Rectangle<float> stripSlots[8];
+    juce::Rectangle<float> stripSlots[9];
     int shownPreset = -1, shownAB = -1;
 
     static juce::String utf8Copy() { return "COPIAR"; }

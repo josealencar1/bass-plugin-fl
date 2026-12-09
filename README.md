@@ -26,12 +26,13 @@ Para remover: **DESINSTALAR** no Manager, ou *Configurações › Aplicativos �
 | **SATURAÇÃO** + Válvula/Fita/Fuzz | Satura só o grave, com volume compensado automaticamente. |
 | **SUB** | Gerador de sub-grave uma oitava abaixo. |
 | **HARMÔNICOS** | Faz o grave aparecer em celular, fone e caixas pequenas. |
+| **COR** | Tipo dos harmônicos: redondo e quente (esquerda) até rasgado e cortante (direita). |
 | **PUNCH** | Realça o ataque (+) ou a sustentação (−) do grave. |
 | **DUCK** | Abaixa o grave quando o bumbo bate (entrada de sidechain). |
 | **FREQUÊNCIA** | Ponto de corte do grave, 60–250 Hz (também arrastável no analisador). |
 | **MIX / SAÍDA** | Paralelo e volume final. |
 | **MONO / OUVIR GRAVE** | Grave em mono; escutar só o grave. |
-| **Presets, A/B, tamanho da janela** | 49 presets em 11 estilos (Funk, Trap, Drill, Phonk, Brasil, Latino, Eletrônica, Hip Hop, Baixo Elétrico, Mixagem), A/B, janela redimensionável. |
+| **Presets, A/B, tamanho da janela** | 21 presets por tipo de som (Peso embaixo, Aparecer no celular, Distorção, Ataque, Bumbo e baixo, Mixagem), botão **SALVAR** com seção **Meus presets** separada, A/B, janela redimensionável. |
 
 ## Como funciona por dentro
 

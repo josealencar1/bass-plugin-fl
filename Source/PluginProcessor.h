@@ -15,6 +15,7 @@ namespace ParamIDs
     inline constexpr auto mix        = "mix";
     inline constexpr auto output     = "output";
     inline constexpr auto harmonics  = "harmonics";
+    inline constexpr auto harmColor  = "harmColor";
     inline constexpr auto punch      = "punch";
     inline constexpr auto duck       = "duck";
     inline constexpr auto listen     = "listen";
@@ -26,7 +27,7 @@ struct FactoryPreset
     const char* name;
     const char* hint;
     float bass; bool on; float sat; int type; float sub; float freq; bool mono; float mix; float out;
-    float harm; float punch; float duck;
+    float harm; float punch; float duck; float color;
 };
 
 class SubforgeProcessor : public juce::AudioProcessor
@@ -98,6 +99,7 @@ private:
     std::atomic<float>* pMix = nullptr;
     std::atomic<float>* pOut = nullptr;
     std::atomic<float>* pHarm = nullptr;
+    std::atomic<float>* pColor = nullptr;
     std::atomic<float>* pPunch = nullptr;
     std::atomic<float>* pDuck = nullptr;
     std::atomic<float>* pListen = nullptr;

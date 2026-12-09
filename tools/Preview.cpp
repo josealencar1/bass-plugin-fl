@@ -146,8 +146,8 @@ int main (int argc, char** argv)
         juce::PNGImageFormat().writeImageToStream (img, fos);
         std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
     };
-    shot (1, true, "preview-on.png");
-    shot (1, false, "preview-off.png");
+    shot (0, true, "preview-on.png");
+    shot (0, false, "preview-off.png");
 
     // ---- audio: one file per preset -----------------------------------------
     writeWav (outDir.getChildFile ("00-original.wav"), dry, sr);

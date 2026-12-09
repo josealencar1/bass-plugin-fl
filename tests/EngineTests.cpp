@@ -40,6 +40,7 @@ struct Settings
     float punch = 0.0f;
     float duck = 0.0f;
     bool  listen = false;
+    float color = 0.4f;
 };
 
 BassParams P (const Settings& s)
@@ -48,6 +49,7 @@ BassParams P (const Settings& s)
     p.bass = s.bass; p.boostOn = s.on; p.saturation = s.sat; p.satType = s.type; p.sub = s.sub;
     p.freqHz = s.freq; p.mono = s.mono; p.mix = s.mix; p.outputDb = s.out;
     p.harmonics = s.harm; p.punch = s.punch; p.duck = s.duck; p.listen = s.listen;
+    p.harmColor = s.color;
     return p;
 }
 
@@ -514,6 +516,19 @@ int main()
         auto aOff = run (sr, 15, hOff, sine (sr, 60.0, amp));
         const double ovOff = 10.0 * std::log10 ((tonePower (aOff, 0, sr, 180.0, from, to) + 1e-30) / tonePower (aOff, 0, sr, 60.0, from, to));
         check (ovOff < -80.0, "HARMONICOS with ganho OFF: no overtones (dB < -80)", ovOff);
+
+        // COR: left = round (even harmonics dominate), right = raw (odd harmonics dominate)
+        auto evenOdd = [&] (float color)
+        {
+            Settings c = h1; c.color = color;
+            auto a = run (sr, 15, c, sine (sr, 60.0, amp));
+            const double even = tonePower (a, 0, sr, 120.0, from, to) + tonePower (a, 0, sr, 240.0, from, to);
+            const double odd  = tonePower (a, 0, sr, 180.0, from, to) + tonePower (a, 0, sr, 300.0, from, to);
+            return 10.0 * std::log10 ((even + 1e-30) / (odd + 1e-30));
+        };
+        const double eoRound = evenOdd (0.0f), eoRaw = evenOdd (1.0f);
+        check (eoRound > 0.0, "COR 0% (redondo): even harmonics dominate (even/odd dB > 0)", eoRound);
+        check (eoRaw < -10.0, "COR 100% (rasgado): odd harmonics dominate (even/odd dB < -10)", eoRaw);
 
         // PUNCH: plucked bass notes -> attack/sustain ratio goes up (+) or down (-)
         auto pluck = [=] (int, int n) {

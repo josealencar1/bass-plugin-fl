@@ -3,29 +3,29 @@
 
 namespace
 {
-    // categoria, nome, dica, grave, on, saturacao, tipo, sub, freq, mono, mix, saida, harmonicos, punch, duck
+    // categoria, nome, dica, grave, on, saturacao, tipo, sub, freq, mono, mix, saida, harmonicos, punch, duck, cor
     const FactoryPreset presets[] = {
-        { "Essenciais", "Subforge Padr\xc3\xa3o", "Ponto de partida equilibrado para qualquer grave.", 50.0f, true, 25.0f, 0, 0.0f, 110.0f, true, 100.0f, 0.0f, 30.0f, 0.0f, 0.0f },
-        { "Essenciais", "Neutro (sem efeito)", "Tudo zerado: o som passa sem mudan\xc3\xa7""a.", 0.0f, false, 0.0f, 0, 0.0f, 110.0f, false, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f },
-        { "Peso embaixo", "Sub Profundo", "Peso limpo bem embaixo. Bom para 808, funk e trap em caixa boa.", 70.0f, true, 0.0f, 1, 50.0f, 70.0f, true, 100.0f, 0.0f, 0.0f, -20.0f, 0.0f },
-        { "Peso embaixo", "808 Longo", "Cauda do 808 longa e encorpada, sem embolar.", 70.0f, true, 20.0f, 1, 35.0f, 85.0f, true, 100.0f, -2.0f, 20.0f, -45.0f, 0.0f },
-        { "Peso embaixo", "Tremor de Carro", "Muito sub para som automotivo e pared\xc3\xa3o.", 100.0f, true, 10.0f, 0, 70.0f, 60.0f, true, 100.0f, -2.0f, 0.0f, 0.0f, 0.0f },
-        { "Aparecer no celular", "Celular e Fone", "Gera harm\xc3\xb4nicos para o grave aparecer em celular, fone e caixinha.", 30.0f, true, 10.0f, 0, 0.0f, 130.0f, true, 100.0f, 0.0f, 100.0f, 10.0f, 0.0f },
-        { "Aparecer no celular", "Grave Brilhante", "Grave com presen\xc3\xa7""a e defini\xc3\xa7\xc3\xa3o na frente da mix.", 45.0f, true, 30.0f, 0, 0.0f, 160.0f, true, 100.0f, -1.0f, 70.0f, 25.0f, 0.0f },
-        { "Aparecer no celular", "Rosnado", "M\xc3\xa9""dios rosnando: grave agressivo que corta a mix.", 50.0f, true, 55.0f, 0, 10.0f, 140.0f, true, 100.0f, -2.0f, 60.0f, 10.0f, 0.0f },
-        { "Distor\xc3\xa7\xc3\xa3o", "V\xc3\xa1lvula Quente", "Satura\xc3\xa7\xc3\xa3o quente e encorpada, ainda musical.", 40.0f, true, 40.0f, 0, 0.0f, 110.0f, true, 100.0f, -1.0f, 20.0f, 0.0f, 0.0f },
-        { "Distor\xc3\xa7\xc3\xa3o", "Fita Macia", "Arredonda e esquenta, tira a dureza do grave.", 35.0f, true, 50.0f, 1, 0.0f, 120.0f, false, 100.0f, -1.0f, 10.0f, -20.0f, 0.0f },
-        { "Distor\xc3\xa7\xc3\xa3o", "Rasgado", "Fuzz agressivo: 808 distorcido, phonk, rage.", 60.0f, true, 75.0f, 2, 10.0f, 120.0f, true, 100.0f, -4.0f, 50.0f, 10.0f, 0.0f },
-        { "Distor\xc3\xa7\xc3\xa3o", "Destru\xc3\xad""do", "Distor\xc3\xa7\xc3\xa3o no m\xc3\xa1ximo. Use com cuidado.", 60.0f, true, 100.0f, 2, 0.0f, 150.0f, true, 100.0f, -6.0f, 80.0f, 20.0f, 0.0f },
-        { "Distor\xc3\xa7\xc3\xa3o", "Sujeira em Paralelo", "Mistura grave limpo com grave rasgado: peso + sujeira.", 55.0f, true, 90.0f, 2, 0.0f, 130.0f, true, 40.0f, -1.0f, 40.0f, 0.0f, 0.0f },
-        { "Ataque", "Punch Seco", "Grave curto e batido, cada nota bem marcada.", 50.0f, true, 20.0f, 0, 0.0f, 120.0f, true, 100.0f, -2.0f, 30.0f, 80.0f, 0.0f },
-        { "Ataque", "Estalo", "Ataque estalado e brilhante, bom para slap e baixo dedilhado.", 30.0f, true, 15.0f, 0, 0.0f, 170.0f, false, 100.0f, -2.0f, 50.0f, 100.0f, 0.0f },
-        { "Ataque", "Sustentado Gordo", "Menos ataque, mais corpo: notas longas e cheias.", 70.0f, true, 25.0f, 1, 20.0f, 100.0f, true, 100.0f, -2.0f, 15.0f, -80.0f, 0.0f },
-        { "Bumbo e baixo", "Espa\xc3\xa7o pro Bumbo", "Abaixa o grave quando o bumbo bate (ligue o sidechain do bumbo).", 55.0f, true, 25.0f, 0, 10.0f, 110.0f, true, 100.0f, -1.0f, 30.0f, 10.0f, 70.0f },
-        { "Bumbo e baixo", "Pumping", "Efeito de bombeamento forte com o bumbo (sidechain).", 60.0f, true, 20.0f, 0, 10.0f, 110.0f, true, 100.0f, -1.0f, 30.0f, 0.0f, 100.0f },
-        { "Mixagem", "S\xc3\xb3 Mono no Grave", "S\xc3\xb3 deixa o grave em mono, sem mudar o timbre.", 0.0f, true, 0.0f, 0, 0.0f, 120.0f, true, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f },
-        { "Mixagem", "Polimento Sutil", "Leve melhora no grave para usar no master ou no grupo.", 25.0f, true, 10.0f, 1, 0.0f, 110.0f, true, 100.0f, 0.0f, 15.0f, 0.0f, 0.0f },
-        { "Mixagem", "Resgatar Grave Fraco", "Para baixo gravado fraco ou fino: d\xc3\xa1 peso e presen\xc3\xa7""a.", 80.0f, true, 20.0f, 1, 40.0f, 90.0f, true, 100.0f, -2.0f, 60.0f, 0.0f, 0.0f },
+        { "Essenciais", "Subforge Padr\xc3\xa3o", "Ponto de partida equilibrado para qualquer grave.", 50.0f, true, 25.0f, 0, 0.0f, 110.0f, true, 100.0f, -1.5f, 30.0f, 0.0f, 0.0f, 40.0f },
+        { "Essenciais", "Neutro (sem efeito)", "Tudo zerado: o som passa sem mudan\xc3\xa7""a.", 0.0f, false, 0.0f, 0, 0.0f, 110.0f, false, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 40.0f },
+        { "Peso embaixo", "Sub Profundo", "Peso limpo bem embaixo. Bom para 808, funk e trap em caixa boa.", 70.0f, true, 0.0f, 1, 50.0f, 70.0f, true, 100.0f, -2.0f, 0.0f, -20.0f, 0.0f, 20.0f },
+        { "Peso embaixo", "808 Longo", "Cauda do 808 longa e encorpada, sem embolar.", 70.0f, true, 20.0f, 1, 35.0f, 85.0f, true, 100.0f, -2.0f, 20.0f, -45.0f, 0.0f, 25.0f },
+        { "Peso embaixo", "Tremor de Carro", "Muito sub para som automotivo e pared\xc3\xa3o.", 100.0f, true, 10.0f, 0, 70.0f, 60.0f, true, 100.0f, -3.5f, 0.0f, 0.0f, 0.0f, 20.0f },
+        { "Aparecer no celular", "Celular e Fone", "Gera harm\xc3\xb4nicos para o grave aparecer em celular, fone e caixinha.", 30.0f, true, 10.0f, 0, 0.0f, 130.0f, true, 100.0f, -2.0f, 100.0f, 10.0f, 0.0f, 55.0f },
+        { "Aparecer no celular", "Grave Brilhante", "Grave com presen\xc3\xa7""a e defini\xc3\xa7\xc3\xa3o na frente da mix.", 45.0f, true, 30.0f, 0, 0.0f, 160.0f, true, 100.0f, -3.0f, 70.0f, 25.0f, 0.0f, 60.0f },
+        { "Aparecer no celular", "Rosnado", "M\xc3\xa9""dios rosnando: grave agressivo que corta a mix.", 50.0f, true, 55.0f, 0, 10.0f, 140.0f, true, 100.0f, -2.0f, 60.0f, 10.0f, 0.0f, 85.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "V\xc3\xa1lvula Quente", "Satura\xc3\xa7\xc3\xa3o quente e encorpada, ainda musical.", 40.0f, true, 40.0f, 0, 0.0f, 110.0f, true, 100.0f, -1.0f, 20.0f, 0.0f, 0.0f, 15.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Fita Macia", "Arredonda e esquenta, tira a dureza do grave.", 35.0f, true, 50.0f, 1, 0.0f, 120.0f, false, 100.0f, -1.0f, 10.0f, -20.0f, 0.0f, 25.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Rasgado", "Fuzz agressivo: 808 distorcido, phonk, rage.", 60.0f, true, 75.0f, 2, 10.0f, 120.0f, true, 100.0f, -4.0f, 50.0f, 10.0f, 0.0f, 90.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Destru\xc3\xad""do", "Distor\xc3\xa7\xc3\xa3o no m\xc3\xa1ximo. Use com cuidado.", 60.0f, true, 100.0f, 2, 0.0f, 150.0f, true, 100.0f, -6.0f, 80.0f, 20.0f, 0.0f, 100.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Sujeira em Paralelo", "Mistura grave limpo com grave rasgado: peso + sujeira.", 55.0f, true, 90.0f, 2, 0.0f, 130.0f, true, 40.0f, -1.0f, 40.0f, 0.0f, 0.0f, 80.0f },
+        { "Ataque", "Punch Seco", "Grave curto e batido, cada nota bem marcada.", 50.0f, true, 20.0f, 0, 0.0f, 120.0f, true, 100.0f, -4.0f, 30.0f, 80.0f, 0.0f, 50.0f },
+        { "Ataque", "Estalo", "Ataque estalado e brilhante, bom para slap e baixo dedilhado.", 30.0f, true, 15.0f, 0, 0.0f, 170.0f, false, 100.0f, -4.5f, 50.0f, 100.0f, 0.0f, 70.0f },
+        { "Ataque", "Sustentado Gordo", "Menos ataque, mais corpo: notas longas e cheias.", 70.0f, true, 25.0f, 1, 20.0f, 100.0f, true, 100.0f, -2.0f, 15.0f, -80.0f, 0.0f, 20.0f },
+        { "Bumbo e baixo", "Espa\xc3\xa7o pro Bumbo", "Abaixa o grave quando o bumbo bate (ligue o sidechain do bumbo).", 55.0f, true, 25.0f, 0, 10.0f, 110.0f, true, 100.0f, -2.5f, 30.0f, 10.0f, 70.0f, 40.0f },
+        { "Bumbo e baixo", "Pumping", "Efeito de bombeamento forte com o bumbo (sidechain).", 60.0f, true, 20.0f, 0, 10.0f, 110.0f, true, 100.0f, -2.5f, 30.0f, 0.0f, 100.0f, 40.0f },
+        { "Mixagem", "S\xc3\xb3 Mono no Grave", "S\xc3\xb3 deixa o grave em mono, sem mudar o timbre.", 0.0f, true, 0.0f, 0, 0.0f, 120.0f, true, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 40.0f },
+        { "Mixagem", "Polimento Sutil", "Leve melhora no grave para usar no master ou no grupo.", 25.0f, true, 10.0f, 1, 0.0f, 110.0f, true, 100.0f, 0.0f, 15.0f, 0.0f, 0.0f, 30.0f },
+        { "Mixagem", "Resgatar Grave Fraco", "Para baixo gravado fraco ou fino: d\xc3\xa1 peso e presen\xc3\xa7""a.", 80.0f, true, 20.0f, 1, 40.0f, 90.0f, true, 100.0f, -3.5f, 60.0f, 0.0f, 0.0f, 35.0f },
     };
     constexpr int numPresets = (int) (sizeof (presets) / sizeof (presets[0]));
 }
@@ -53,6 +53,7 @@ SubforgeProcessor::SubforgeProcessor()
     pMix  = apvts.getRawParameterValue (ParamIDs::mix);
     pOut  = apvts.getRawParameterValue (ParamIDs::output);
     pHarm   = apvts.getRawParameterValue (ParamIDs::harmonics);
+    pColor  = apvts.getRawParameterValue (ParamIDs::harmColor);
     pPunch  = apvts.getRawParameterValue (ParamIDs::punch);
     pDuck   = apvts.getRawParameterValue (ParamIDs::duck);
     pListen = apvts.getRawParameterValue (ParamIDs::listen);
@@ -119,6 +120,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubforgeProcessor::createLay
         NormalisableRange<float> (0.0f, 100.0f, 0.1f), 30.0f, percent));
 
     params.push_back (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::harmColor, 1 }, String (CharPointer_UTF8 ("Cor dos Harm\xc3\xb4nicos")),
+        NormalisableRange<float> (0.0f, 100.0f, 0.1f), 40.0f, percent));
+
+    params.push_back (std::make_unique<AudioParameterFloat> (
         ParameterID { ParamIDs::punch, 1 }, "Punch", NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
         AudioParameterFloatAttributes()
             .withLabel ("%")
@@ -148,6 +153,7 @@ BassParams SubforgeProcessor::readParams() const noexcept
     p.mix        = pMix->load() * 0.01f;
     p.outputDb   = pOut->load();
     p.harmonics  = pHarm->load() * 0.01f;
+    p.harmColor  = pColor->load() * 0.01f;
     p.punch      = pPunch->load() * 0.01f;
     p.duck       = pDuck->load() * 0.01f;
     p.listen     = pListen->load() > 0.5f;
@@ -251,6 +257,7 @@ void SubforgeProcessor::setCurrentProgram (int index)
     set (ParamIDs::mix, p.mix);
     set (ParamIDs::output, p.out);
     set (ParamIDs::harmonics, p.harm);
+    set (ParamIDs::harmColor, p.color);
     set (ParamIDs::punch, p.punch);
     set (ParamIDs::duck, p.duck);
     set (ParamIDs::listen, 0.0f);

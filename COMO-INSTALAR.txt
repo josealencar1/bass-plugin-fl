@@ -35,6 +35,7 @@ CONTROLES
   VALVULA/FITA/FUZZ  tipo de saturacao (quente, macia, agressiva).
   SUB .............. cria um sub-grave uma oitava abaixo (estilo 808).
   HARMONICOS ....... faz o grave aparecer em celular, fone e caixinha.
+  COR .............. tipo dos harmonicos: redondo (esquerda) ou rasgado (direita).
   PUNCH ............ mais ataque (+) ou mais sustentacao (-) no grave.
   DUCK ............. abaixa o grave quando o bumbo bate (use o sidechain do
                      FL mandando o bumbo para o Subforge).
@@ -45,8 +46,8 @@ CONTROLES
   MONO ............. deixa o grave em mono (mais firme no som de carro/paredao).
   OUVIR GRAVE ...... toca so o grave, para ajustar com precisao.
   A / B / COPIAR ... compara dois ajustes.
-  PRESETS .......... 49 ajustes prontos no topo, separados por estilo
-                     (Funk, Trap, Drill, Phonk, Brasil, Latino, Eletronica...).
+  PRESETS .......... 21 ajustes prontos, separados pelo tipo de som.
+  SALVAR ........... guarda o seu ajuste; ele aparece em "Meus presets".
 
   Dica: clique duas vezes num botao para voltar ao padrao.
         Arraste o canto da janela para aumentar ou diminuir o plugin.
