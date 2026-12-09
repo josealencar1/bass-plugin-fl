@@ -54,7 +54,7 @@ As ideias de projeto (dividir em bandas, gerar harmônicos para o grave aparecer
 
 ## Compilar você mesmo
 
-Requisitos: CMake 3.22+ e Visual Studio 2022 (Windows) ou GCC/Clang (Linux/macOS).
+Requisitos: CMake 3.22+ e Visual Studio 2022 ou mais novo (Windows) ou GCC/Clang (Linux/macOS).
 
 ```bash
 cmake -S . -B build
