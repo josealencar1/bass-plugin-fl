@@ -20,7 +20,11 @@ namespace
     // Harmonic "bite"
     constexpr float harmDrive  = 4.0f;
     constexpr float harmBias   = 0.3f;
-    constexpr float harmAmount = 0.6f;
+    constexpr float harmAmount = 1.0f;   // at HARMONICOS 100 %
+
+    // Punch / duck ranges
+    constexpr float maxPunchDb = 9.0f;
+    constexpr float maxDuckDb  = 24.0f;
 
     // Sub generator output level at 100 %
     constexpr float subGain = 1.6f;
@@ -82,6 +86,10 @@ void BassEngine::prepare (double sampleRate, int maxBlockSize, int numChannels)
     mixSm.reset (osRate, 0.05);
     outSm.reset (osRate, 0.05);
     enableSm.reset (osRate, 0.03);
+    harmSm.reset (osRate, 0.05);
+    punchSm.reset (osRate, 0.05);
+    listenSm.reset (osRate, 0.03);
+    duckSm.reset (hostRate, 0.05);
     for (auto& t : typeSm)
         t.reset (osRate, 0.03);
     freqSm.reset (osRate, 0.08);
@@ -92,6 +100,12 @@ void BassEngine::prepare (double sampleRate, int maxBlockSize, int numChannels)
     subRel     = onePoleCoef (0.060, osRate);
     powCoef    = onePoleCoef (0.050, osRate);
     compSmCoef = onePoleCoef (0.020, osRate);
+    pfAtt      = onePoleCoef (0.0005, osRate);
+    pfRel      = onePoleCoef (0.025, osRate);
+    psAtt      = onePoleCoef (0.015, osRate);
+    psRel      = onePoleCoef (0.150, osRate);
+    duckAtt    = onePoleCoef (0.001, hostRate);
+    duckRel    = onePoleCoef (0.120, hostRate);
     dcR        = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 5.0 / osRate);
     toneCoef   = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 7000.0 / osRate);
 
@@ -99,6 +113,7 @@ void BassEngine::prepare (double sampleRate, int maxBlockSize, int numChannels)
     dcX1.assign (n, 0.0f);  dcY1.assign (n, 0.0f);  toneZ.assign (n, 0.0f);
     lowTmp.assign (n, 0.0f); highTmp.assign (n, 0.0f); dryTmp.assign (n, 0.0f);
     satTmp.assign (n, 0.0f); wetTmp.assign (n, 0.0f);
+    duckGain.assign ((size_t) maxBlock + 1, 1.0f);
 
     reset();
 }
@@ -113,6 +128,9 @@ void BassEngine::reset()
         f->reset();
 
     compEnv = 0.0f;
+    punchFast = punchSlow = 0.0f;
+    duckEnv = 0.0f;
+    std::fill (duckGain.begin(), duckGain.end(), 1.0f);
     subEnv = 0.0f; subFlip = 1.0f; subPositive = false;
     powIn = powOut = 0.0f;
     satComp = 1.0f;
@@ -128,6 +146,10 @@ void BassEngine::reset()
     monoSm.setCurrentAndTargetValue (target.mono ? 1.0f : 0.0f);
     mixSm.setCurrentAndTargetValue (target.mix);
     outSm.setCurrentAndTargetValue (fastDbToGain (target.outputDb));
+    harmSm.setCurrentAndTargetValue (target.harmonics);
+    punchSm.setCurrentAndTargetValue (target.punch);
+    listenSm.setCurrentAndTargetValue (target.listen ? 1.0f : 0.0f);
+    duckSm.setCurrentAndTargetValue (target.duck);
     for (int t = 0; t < 3; ++t)
         typeSm[(size_t) t].setCurrentAndTargetValue (target.satType == t ? 1.0f : 0.0f);
     freqSm.setCurrentAndTargetValue (juce::jlimit (40.0f, 400.0f, target.freqHz));
@@ -181,7 +203,7 @@ float BassEngine::safetyClip (float x) noexcept
 }
 
 //==============================================================================
-void BassEngine::process (juce::AudioBuffer<float>& buffer) noexcept
+void BassEngine::process (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* sidechain) noexcept
 {
     if (oversampler == nullptr)
         return;
@@ -202,22 +224,86 @@ void BassEngine::process (juce::AudioBuffer<float>& buffer) noexcept
         }
     }
     storeMax (inPeak, pk);
+    pushFifo (inFifo, inFifoData, buffer, channels);
+
+    if (sidechain != nullptr && (sidechain->getNumSamples() < total || sidechain->getNumChannels() == 0))
+        sidechain = nullptr;
 
     // hosts may send blocks bigger than announced: split them up safely
     for (int start = 0; start < total; start += maxBlock)
-        processChunk (buffer, start, juce::jmin (maxBlock, total - start));
+        processChunk (buffer, start, juce::jmin (maxBlock, total - start), sidechain);
 
     pk = 0.0f;
     for (int c = 0; c < channels; ++c)
         pk = juce::jmax (pk, buffer.getMagnitude (c, 0, total));
     storeMax (outPeak, pk);
+    pushFifo (outFifo, outFifoData, buffer, channels);
 }
 
-void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int num) noexcept
+void BassEngine::pushFifo (juce::AbstractFifo& fifo, std::vector<float>& data,
+                           const juce::AudioBuffer<float>& buffer, int channels) noexcept
+{
+    const int total = buffer.getNumSamples();
+    if (channels <= 0 || fifo.getFreeSpace() < total)
+        return; // GUI not reading: just drop
+
+    const float scale = 1.0f / (float) channels;
+    auto scope = fifo.write (total);
+    auto writeRange = [&] (int dstStart, int count, int srcStart)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            float m = 0.0f;
+            for (int c = 0; c < channels; ++c)
+                m += buffer.getSample (c, srcStart + i);
+            data[(size_t) (dstStart + i)] = m * scale;
+        }
+    };
+    if (scope.blockSize1 > 0) writeRange (scope.startIndex1, scope.blockSize1, 0);
+    if (scope.blockSize2 > 0) writeRange (scope.startIndex2, scope.blockSize2, scope.blockSize1);
+}
+
+int BassEngine::readFifo (juce::AbstractFifo& fifo, std::vector<float>& data, float* dest, int maxSamples) noexcept
+{
+    const int num = juce::jmin (maxSamples, fifo.getNumReady());
+    auto scope = fifo.read (num);
+    if (scope.blockSize1 > 0) std::copy_n (data.begin() + scope.startIndex1, scope.blockSize1, dest);
+    if (scope.blockSize2 > 0) std::copy_n (data.begin() + scope.startIndex2, scope.blockSize2, dest + scope.blockSize1);
+    return num;
+}
+
+void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int num,
+                               const juce::AudioBuffer<float>* sidechain) noexcept
 {
     const int channels = juce::jmin (buffer.getNumChannels(), numCh);
     if (channels <= 0 || num <= 0)
         return;
+
+    // ---- DUCK: sidechain envelope -> gain curve at host rate ---------------
+    duckSm.setTargetValue (target.duck);
+    float minDuck = 1.0f;
+    for (int i = 0; i < num; ++i)
+    {
+        float sc = 0.0f;
+        if (sidechain != nullptr)
+            for (int c = 0; c < sidechain->getNumChannels(); ++c)
+            {
+                const float v = sidechain->getSample (c, start + i);
+                if (std::isfinite (v))
+                    sc = juce::jmax (sc, std::abs (v));
+            }
+
+        duckEnv = sc > duckEnv ? duckAtt * duckEnv + (1.0f - duckAtt) * sc
+                               : duckRel * duckEnv + (1.0f - duckRel) * sc;
+
+        const float amount = duckSm.getNextValue();
+        const float envDb  = juce::Decibels::gainToDecibels (duckEnv, -100.0f);
+        const float t      = juce::jlimit (0.0f, 1.0f, (envDb + 40.0f) / 34.0f); // full depth at -6 dBFS
+        duckGain[(size_t) i] = fastDbToGain (-maxDuckDb * amount * t);
+        minDuck = juce::jmin (minDuck, duckGain[(size_t) i]);
+    }
+    duckGain[(size_t) num] = duckGain[(size_t) (num - 1)];
+    if (duckEnv < 1.0e-15f) duckEnv = 0.0f;
 
     juce::dsp::AudioBlock<float> full (buffer);
     auto block = full.getSubBlock ((size_t) start, (size_t) num)
@@ -233,12 +319,17 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
     monoSm.setTargetValue (target.mono ? 1.0f : 0.0f);
     mixSm.setTargetValue (target.mix);
     outSm.setTargetValue (fastDbToGain (juce::jlimit (-24.0f, 24.0f, target.outputDb)));
+    harmSm.setTargetValue (target.harmonics);
+    punchSm.setTargetValue (juce::jlimit (-1.0f, 1.0f, target.punch));
+    listenSm.setTargetValue (target.listen ? 1.0f : 0.0f);
     for (int t = 0; t < 3; ++t)
         typeSm[(size_t) t].setTargetValue (target.satType == t ? 1.0f : 0.0f);
     freqSm.setTargetValue (juce::jlimit (40.0f, 400.0f, target.freqHz));
 
     const float harmNorm = 1.0f / (harmDrive * (1.0f - std::tanh (harmBias) * std::tanh (harmBias)));
     const float invCh = 1.0f / (float) channels;
+    const int factor = 1 << oversamplingOrder;
+    const float invFactor = 1.0f / (float) factor;
     float worstGr = 0.0f;
 
     for (int i = 0; i < n; ++i)
@@ -252,6 +343,13 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
         const float outG = outSm.getNextValue();
         const float w0 = typeSm[0].getNextValue(), w1 = typeSm[1].getNextValue(), w2 = typeSm[2].getNextValue();
         const float freq = freqSm.getNextValue();
+        const float harm   = harmSm.getNextValue();
+        const float punch  = punchSm.getNextValue();
+        const float listen = listenSm.getNextValue();
+
+        const int hi = i / factor;
+        const float frac = (float) (i % factor) * invFactor;
+        const float duckG = duckGain[(size_t) hi] + frac * (duckGain[(size_t) hi + 1] - duckGain[(size_t) hi]);
 
         // retune filters every 16 samples while FREQ moves, and once at the end
         if (std::abs (freq - appliedFreq) > 0.01f && ((++freqCounter & 15) == 0 || ! freqSm.isSmoothing()))
@@ -338,11 +436,33 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
             const float nl = shapeValve (harmDrive * lb, harmBias) * harmNorm - lb;
             const float h  = harmLowPass.processSample (c, harmHighPass.processSample (c, nl));
 
-            const float boosted = lb + h * b * harmAmount;
+            const float boosted = lb + h * harm * harmAmount;
             satTmp[ci] = low + e * (boosted - low); // ON / OFF crossfade
         }
 
-        // ---- 5. SATURACAO --------------------------------------------------
+        // ---- 5. PUNCH: transient shaper on the low band ----------------------
+        {
+            float det = 0.0f;
+            for (int c = 0; c < channels; ++c)
+                det = juce::jmax (det, std::abs (satTmp[(size_t) c]));
+
+            punchFast = det > punchFast ? pfAtt * punchFast + (1.0f - pfAtt) * det
+                                        : pfRel * punchFast + (1.0f - pfRel) * det;
+            punchSlow = det > punchSlow ? psAtt * punchSlow + (1.0f - psAtt) * det
+                                        : psRel * punchSlow + (1.0f - psRel) * det;
+
+            if (std::abs (punch) > 1.0e-4f)
+            {
+                const float diffDb = juce::Decibels::gainToDecibels (punchFast, -100.0f)
+                                   - juce::Decibels::gainToDecibels (punchSlow, -100.0f);
+                const float pDb = juce::jlimit (-maxPunchDb, maxPunchDb, punch * 1.5f * diffDb);
+                const float pg  = fastDbToGain (pDb);
+                for (int c = 0; c < channels; ++c)
+                    satTmp[(size_t) c] *= pg;
+            }
+        }
+
+        // ---- 6. SATURACAO --------------------------------------------------
         const float drive = fastDbToGain (s * maxDriveDb);
         const float vBias = 0.25f * s;
         const float fBias = 0.35f * s;
@@ -381,14 +501,15 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
             target2 = juce::jlimit (0.02f, 4.0f, std::sqrt (powIn / powOut));
         satComp = compSmCoef * satComp + (1.0f - compSmCoef) * target2;
 
-        // ---- 6. sum, MIX, SAIDA, safety ------------------------------------
+        // ---- 7. DUCK, sum, OUVIR GRAVE, MIX, SAIDA, safety --------------------
+        const float mixEff = mix + listen * (1.0f - mix);
         for (int c = 0; c < channels; ++c)
         {
             const auto ci = (size_t) c;
             const float x      = satTmp[ci];
-            const float lowSat = x + wet * (wetTmp[ci] * satComp - x);
-            const float summed = lowSat + highTmp[ci];
-            const float mixed  = dryTmp[ci] + mix * (summed - dryTmp[ci]);
+            const float lowSat = (x + wet * (wetTmp[ci] * satComp - x)) * duckG;
+            const float summed = lowSat + (1.0f - listen) * highTmp[ci];
+            const float mixed  = dryTmp[ci] + mixEff * (summed - dryTmp[ci]);
             up.setSample (c, i, safetyClip (mixed * outG));
         }
     }
@@ -396,6 +517,9 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
     // flush denormals in small state variables
     if (compEnv < 1.0e-15f) compEnv = 0.0f;
     if (subEnv  < 1.0e-15f) subEnv  = 0.0f;
+    if (punchFast < 1.0e-15f) punchFast = 0.0f;
+    if (punchSlow < 1.0e-15f) punchSlow = 0.0f;
+    worstGr = juce::jmin (worstGr, juce::Decibels::gainToDecibels (minDuck, -60.0f));
     if (powIn   < 1.0e-20f) powIn   = 0.0f;
     if (powOut  < 1.0e-20f) powOut  = 0.0f;
 

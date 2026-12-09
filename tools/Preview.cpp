@@ -110,12 +110,31 @@ int main (int argc, char** argv)
     outDir.createDirectory();
 
     // ---- screenshots ------------------------------------------------------
+    const double sr = 48000.0;
+    auto dry = makeDemoBass (sr, 8.0);
+
     auto shot = [&] (int preset, bool on, const juce::String& name)
     {
         SubforgeProcessor p;
         p.setCurrentProgram (preset);
         p.apvts.getParameter (ParamIDs::boostOn)->setValueNotifyingHost (on ? 1.0f : 0.0f);
+        p.setPlayConfigDetails (2, 2, sr, 512);
+        p.prepareToPlay (sr, 512);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        auto* sed = dynamic_cast<SubforgeEditor*> (ed.get());
+
+        // play ~1.5 s of the demo so the analyzer and meters have something to show
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        for (int pos = 0; pos < (int) (sr * 1.5); pos += 512)
+        {
+            for (int c = 0; c < 2; ++c)
+                buf.copyFrom (c, 0, dry, c, pos, 512);
+            p.processBlock (buf, midi);
+            if (sed != nullptr && (pos / 512) % 3 == 0)
+                sed->pumpForPreview (1);
+        }
+
         auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
         auto f = outDir.getChildFile (name);
         f.deleteFile();
@@ -127,8 +146,6 @@ int main (int argc, char** argv)
     shot (1, false, "preview-off.png");
 
     // ---- audio: one file per preset -----------------------------------------
-    const double sr = 48000.0;
-    auto dry = makeDemoBass (sr, 8.0);
     writeWav (outDir.getChildFile ("00-original.wav"), dry, sr);
     SubforgeProcessor names;
     for (int i = 0; i < names.getNumPrograms(); ++i)

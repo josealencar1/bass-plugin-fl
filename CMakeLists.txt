@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Subforge VERSION 1.1.0 LANGUAGES C CXX)
+project(Subforge VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,11 @@ FetchContent_Declare(
     GIT_TAG        8.0.4
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(JUCE)
+
+juce_add_binary_data(SubforgeData SOURCES
+    Resources/fonts/Montserrat-Regular.ttf
+    Resources/fonts/Montserrat-SemiBold.ttf
+    Resources/fonts/Montserrat-ExtraBold.ttf)
 
 juce_add_plugin(Subforge
     COMPANY_NAME                "Hazzard"
@@ -49,6 +54,7 @@ target_compile_definitions(Subforge PUBLIC
 
 target_link_libraries(Subforge
     PRIVATE
+        SubforgeData
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -93,6 +99,7 @@ if (HAZZARD_BUILD_PREVIEW)
         JucePlugin_VersionString="${PROJECT_VERSION}")
     target_link_libraries(SubforgePreview
         PRIVATE
+            SubforgeData
             juce::juce_audio_utils
             juce::juce_dsp
         PUBLIC

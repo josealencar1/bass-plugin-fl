@@ -14,12 +14,17 @@ namespace ParamIDs
     inline constexpr auto mono       = "mono";
     inline constexpr auto mix        = "mix";
     inline constexpr auto output     = "output";
+    inline constexpr auto harmonics  = "harmonics";
+    inline constexpr auto punch      = "punch";
+    inline constexpr auto duck       = "duck";
+    inline constexpr auto listen     = "listen";
 }
 
 struct FactoryPreset
 {
     const char* name;
     float bass; bool on; float sat; int type; float sub; float freq; bool mono; float mix; float out;
+    float harm; float punch; float duck;
 };
 
 class SubforgeProcessor : public juce::AudioProcessor
@@ -56,6 +61,14 @@ public:
 
     static const juce::StringArray& satTypeNames();
 
+    // A/B comparison (message thread only)
+    void switchAB();
+    void copyCurrentToOther();
+    int getABSlot() const noexcept { return abSlot; }
+
+    // window size (saved with the project)
+    float uiScale = 1.0f;
+
     juce::AudioProcessorValueTreeState apvts;
 
 private:
@@ -64,6 +77,8 @@ private:
 
     BassEngine engine;
     int currentProgram = 0;
+    int abSlot = 0;
+    juce::ValueTree abStore[2];
 
     std::atomic<float>* pBass = nullptr;
     std::atomic<float>* pOn = nullptr;
@@ -74,6 +89,10 @@ private:
     std::atomic<float>* pMono = nullptr;
     std::atomic<float>* pMix = nullptr;
     std::atomic<float>* pOut = nullptr;
+    std::atomic<float>* pHarm = nullptr;
+    std::atomic<float>* pPunch = nullptr;
+    std::atomic<float>* pDuck = nullptr;
+    std::atomic<float>* pListen = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SubforgeProcessor)
 };

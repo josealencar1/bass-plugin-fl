@@ -20,6 +20,10 @@ struct BassParams
     bool  mono       = false;   //        MONO GRAVE
     float mix        = 1.0f;    // 0..1   MIX
     float outputDb   = 0.0f;    // -18..+12 SAIDA
+    float harmonics  = 0.3f;    // 0..1   HARMONICOS (bass audible on small speakers)
+    float punch      = 0.0f;    // -1..1  PUNCH (+ = harder attack, - = smoother)
+    float duck       = 0.0f;    // 0..1   DUCK (bass ducks when the sidechain kick hits)
+    bool  listen     = false;   //        OUVIR GRAVE (solo the processed low band)
 };
 
 /*
@@ -56,8 +60,9 @@ public:
 
     void setParameters (const BassParams& p) noexcept { target = p; }
 
-    /** Processes the buffer in place. Any block size is accepted. */
-    void process (juce::AudioBuffer<float>& buffer) noexcept;
+    /** Processes the buffer in place. Any block size is accepted.
+        sidechain (optional) drives DUCK; it must have the same number of samples. */
+    void process (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* sidechain = nullptr) noexcept;
 
     int getLatencySamples() const noexcept { return latencySamples; }
 
@@ -66,12 +71,26 @@ public:
     float readOutputPeak() noexcept       { return outPeak.exchange (0.0f); }
     float readGainReductionDb() noexcept  { return grMeter.exchange (0.0f); }
 
+    // Analyzer feed: mono input / output samples at host rate (lock-free, GUI reads).
+    int readAnalyzerInput (float* dest, int maxSamples) noexcept  { return readFifo (inFifo, inFifoData, dest, maxSamples); }
+    int readAnalyzerOutput (float* dest, int maxSamples) noexcept { return readFifo (outFifo, outFifoData, dest, maxSamples); }
+    double getSampleRate() const noexcept { return hostRate; }
+
     static constexpr float maxBoostDb        = 9.0f;
     static constexpr float maxDriveDb        = 24.0f;
     static constexpr int   oversamplingOrder = 2; // 2^2 = 4x
 
 private:
-    void processChunk (juce::AudioBuffer<float>& buffer, int start, int num) noexcept;
+    static constexpr int fifoSize = 16384;
+    void pushFifo (juce::AbstractFifo&, std::vector<float>&, const juce::AudioBuffer<float>&, int channels) noexcept;
+    static int readFifo (juce::AbstractFifo&, std::vector<float>&, float* dest, int maxSamples) noexcept;
+
+    juce::AbstractFifo inFifo { fifoSize }, outFifo { fifoSize };
+    std::vector<float> inFifoData = std::vector<float> ((size_t) fifoSize, 0.0f);
+    std::vector<float> outFifoData = std::vector<float> ((size_t) fifoSize, 0.0f);
+
+    void processChunk (juce::AudioBuffer<float>& buffer, int start, int num,
+                       const juce::AudioBuffer<float>* sidechain) noexcept;
     void updateFilterFrequencies (float freq) noexcept;
 
     static float shapeValve (float x, float bias) noexcept;
@@ -92,7 +111,8 @@ private:
     juce::dsp::StateVariableTPTFilter<float> harmHighPass, harmLowPass;
     juce::dsp::StateVariableTPTFilter<float> subDetect, subLP1, subLP2, subHP; // mono
 
-    Smooth bassSm, satSm, enableSm, subSm, monoSm, mixSm, outSm;
+    Smooth bassSm, satSm, enableSm, subSm, monoSm, mixSm, outSm, harmSm, punchSm, listenSm;
+    Smooth duckSm; // runs at host rate
     std::array<Smooth, 3> typeSm;
     SmoothMul freqSm;
     int freqCounter = 0;
@@ -100,6 +120,14 @@ private:
 
     // low band compressor (stereo linked)
     float compEnv = 0.0f, attCoef = 0.0f, relCoef = 0.0f;
+
+    // punch (transient shaper, stereo linked)
+    float punchFast = 0.0f, punchSlow = 0.0f;
+    float pfAtt = 0.0f, pfRel = 0.0f, psAtt = 0.0f, psRel = 0.0f;
+
+    // duck (sidechain envelope at host rate)
+    float duckEnv = 0.0f, duckAtt = 0.0f, duckRel = 0.0f;
+    std::vector<float> duckGain;
 
     // sub generator
     float subEnv = 0.0f, subAtt = 0.0f, subRel = 0.0f, subFlip = 1.0f;

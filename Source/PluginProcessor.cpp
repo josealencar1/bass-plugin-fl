@@ -3,18 +3,20 @@
 
 namespace
 {
-    // name, grave, on, saturacao, tipo, sub, freq, mono, mix, saida
+    // name, grave, on, saturacao, tipo, sub, freq, mono, mix, saida, harmonicos, punch, duck
     const FactoryPreset presets[] = {
-        { "Padr\xc3\xa3o",           50.0f, true,  25.0f, 0,  0.0f, 110.0f, false, 100.0f,  0.0f },
-        { "808 Pesado",       75.0f, true,  35.0f, 0, 30.0f,  90.0f, true,  100.0f, -1.0f },
-        { "Funk Pared\xc3\xa3o",     85.0f, true,  45.0f, 0, 25.0f, 100.0f, true,  100.0f, -2.0f },
-        { "Trap Sujo",        70.0f, true,  70.0f, 2, 15.0f, 120.0f, true,  100.0f, -2.0f },
-        { "Baixo Limpo",      40.0f, true,  10.0f, 1,  0.0f, 100.0f, false, 100.0f,  0.0f },
-        { "Baixo Rock",       45.0f, true,  80.0f, 2,  0.0f, 150.0f, false, 100.0f, -2.0f },
-        { "Quente (Fita)",    35.0f, true,  50.0f, 1,  0.0f, 120.0f, false, 100.0f,  0.0f },
-        { "S\xc3\xb3 Sub",           30.0f, true,   0.0f, 1, 60.0f,  80.0f, true,  100.0f,  0.0f },
-        { "Grave Mono (Mix)",  0.0f, true,   0.0f, 0,  0.0f, 120.0f, true,  100.0f,  0.0f },
-        { "Neutro",            0.0f, false,  0.0f, 0,  0.0f, 110.0f, false, 100.0f,  0.0f },
+        { "Padr\xc3\xa3o",            50.0f, true,  25.0f, 0,  0.0f, 110.0f, false, 100.0f,  0.0f, 30.0f,   0.0f,  0.0f },
+        { "808 Pesado",        75.0f, true,  35.0f, 0, 30.0f,  90.0f, true,  100.0f, -1.0f, 40.0f,  20.0f,  0.0f },
+        { "Funk Pared\xc3\xa3o",      85.0f, true,  45.0f, 0, 25.0f, 100.0f, true,  100.0f, -2.0f, 45.0f,  35.0f,  0.0f },
+        { "Trap Sujo",         70.0f, true,  70.0f, 2, 15.0f, 120.0f, true,  100.0f, -2.0f, 50.0f,  15.0f,  0.0f },
+        { "Kick + Baixo (Duck)", 60.0f, true, 30.0f, 0, 10.0f, 110.0f, true,  100.0f, -1.0f, 30.0f,  10.0f, 60.0f },
+        { "Celular / Fone",    30.0f, true,  15.0f, 1,  0.0f, 120.0f, true,  100.0f,  0.0f, 80.0f,   5.0f,  0.0f },
+        { "Baixo Limpo",       40.0f, true,  10.0f, 1,  0.0f, 100.0f, false, 100.0f,  0.0f, 15.0f,   0.0f,  0.0f },
+        { "Baixo Rock",        45.0f, true,  80.0f, 2,  0.0f, 150.0f, false, 100.0f, -2.0f, 35.0f,  25.0f,  0.0f },
+        { "Quente (Fita)",     35.0f, true,  50.0f, 1,  0.0f, 120.0f, false, 100.0f,  0.0f, 20.0f, -15.0f,  0.0f },
+        { "S\xc3\xb3 Sub",            30.0f, true,   0.0f, 1, 60.0f,  80.0f, true,  100.0f,  0.0f,  0.0f, -10.0f,  0.0f },
+        { "Grave Mono (Mix)",   0.0f, true,   0.0f, 0,  0.0f, 120.0f, true,  100.0f,  0.0f,  0.0f,   0.0f,  0.0f },
+        { "Neutro",             0.0f, false,  0.0f, 0,  0.0f, 110.0f, false, 100.0f,  0.0f,  0.0f,   0.0f,  0.0f },
     };
     constexpr int numPresets = (int) (sizeof (presets) / sizeof (presets[0]));
 }
@@ -28,7 +30,8 @@ const juce::StringArray& SubforgeProcessor::satTypeNames()
 SubforgeProcessor::SubforgeProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                          .withInput  ("Sidechain", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "Subforge", createLayout())
 {
     pBass = apvts.getRawParameterValue (ParamIDs::bass);
@@ -40,6 +43,10 @@ SubforgeProcessor::SubforgeProcessor()
     pMono = apvts.getRawParameterValue (ParamIDs::mono);
     pMix  = apvts.getRawParameterValue (ParamIDs::mix);
     pOut  = apvts.getRawParameterValue (ParamIDs::output);
+    pHarm   = apvts.getRawParameterValue (ParamIDs::harmonics);
+    pPunch  = apvts.getRawParameterValue (ParamIDs::punch);
+    pDuck   = apvts.getRawParameterValue (ParamIDs::duck);
+    pListen = apvts.getRawParameterValue (ParamIDs::listen);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout SubforgeProcessor::createLayout()
@@ -98,6 +105,24 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubforgeProcessor::createLay
                 { return (v > 0.05f ? "+" : "") + String (v, 1) + " dB"; })
             .withValueFromStringFunction ([] (const String& t) { return t.retainCharacters ("-0123456789.").getFloatValue(); })));
 
+    params.push_back (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::harmonics, 1 }, String (CharPointer_UTF8 ("Harm\xc3\xb4nicos")),
+        NormalisableRange<float> (0.0f, 100.0f, 0.1f), 30.0f, percent));
+
+    params.push_back (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::punch, 1 }, "Punch", NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
+        AudioParameterFloatAttributes()
+            .withLabel ("%")
+            .withStringFromValueFunction ([] (float v, int) { const int r = roundToInt (v); return (r > 0 ? "+" : "") + String (r) + "%"; })
+            .withValueFromStringFunction ([] (const String& t) { return t.retainCharacters ("-0123456789.").getFloatValue(); })));
+
+    params.push_back (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::duck, 1 }, "Duck (Sidechain)", NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, percent));
+
+    params.push_back (std::make_unique<AudioParameterBool> (
+        ParameterID { ParamIDs::listen, 1 }, "Ouvir Grave", false,
+        AudioParameterBoolAttributes().withStringFromValueFunction (onOff)));
+
     return { params.begin(), params.end() };
 }
 
@@ -113,6 +138,10 @@ BassParams SubforgeProcessor::readParams() const noexcept
     p.mono       = pMono->load() > 0.5f;
     p.mix        = pMix->load() * 0.01f;
     p.outputDb   = pOut->load();
+    p.harmonics  = pHarm->load() * 0.01f;
+    p.punch      = pPunch->load() * 0.01f;
+    p.duck       = pDuck->load() * 0.01f;
+    p.listen     = pListen->load() > 0.5f;
     return p;
 }
 
@@ -121,13 +150,22 @@ bool SubforgeProcessor::isBusesLayoutSupported (const BusesLayout& layouts) cons
     const auto out = layouts.getMainOutputChannelSet();
     if (out != juce::AudioChannelSet::mono() && out != juce::AudioChannelSet::stereo())
         return false;
-    return layouts.getMainInputChannelSet() == out;
+    if (layouts.getMainInputChannelSet() != out)
+        return false;
+
+    if (layouts.inputBuses.size() > 1)
+    {
+        const auto sc = layouts.getChannelSet (true, 1);
+        if (! sc.isDisabled() && sc != juce::AudioChannelSet::mono() && sc != juce::AudioChannelSet::stereo())
+            return false;
+    }
+    return true;
 }
 
 void SubforgeProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     engine.setParameters (readParams());
-    engine.prepare (sampleRate, samplesPerBlock, juce::jmax (1, getTotalNumOutputChannels()));
+    engine.prepare (sampleRate, samplesPerBlock, juce::jmax (1, getMainBusNumOutputChannels()));
     setLatencySamples (engine.getLatencySamples());
 }
 
@@ -135,11 +173,19 @@ void SubforgeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 {
     juce::ScopedNoDenormals noDenormals;
 
-    for (int c = getTotalNumInputChannels(); c < getTotalNumOutputChannels(); ++c)
+    for (int c = getMainBusNumInputChannels(); c < getMainBusNumOutputChannels(); ++c)
         buffer.clear (c, 0, buffer.getNumSamples());
 
+    auto mainIO = getBusBuffer (buffer, false, 0);
+
+    // sidechain buffer only *refers* to the host's channels: no allocation here
+    auto* scBus = getBusCount (true) > 1 ? getBus (true, 1) : nullptr;
+    const bool scActive = scBus != nullptr && scBus->isEnabled() && scBus->getNumberOfChannels() > 0;
+    const auto sidechain = scActive ? getBusBuffer (buffer, true, 1) : juce::AudioBuffer<float>();
+    const juce::AudioBuffer<float>* scPtr = scActive ? &sidechain : nullptr;
+
     engine.setParameters (readParams());
-    engine.process (buffer);
+    engine.process (mainIO, scPtr);
 }
 
 //==============================================================================
@@ -178,6 +224,24 @@ void SubforgeProcessor::setCurrentProgram (int index)
     set (ParamIDs::mono, p.mono ? 1.0f : 0.0f);
     set (ParamIDs::mix, p.mix);
     set (ParamIDs::output, p.out);
+    set (ParamIDs::harmonics, p.harm);
+    set (ParamIDs::punch, p.punch);
+    set (ParamIDs::duck, p.duck);
+    set (ParamIDs::listen, 0.0f);
+}
+
+//==============================================================================
+void SubforgeProcessor::switchAB()
+{
+    abStore[abSlot] = apvts.copyState();
+    abSlot = 1 - abSlot;
+    if (abStore[abSlot].isValid())
+        apvts.replaceState (abStore[abSlot].createCopy());
+}
+
+void SubforgeProcessor::copyCurrentToOther()
+{
+    abStore[1 - abSlot] = apvts.copyState();
 }
 
 //==============================================================================
@@ -190,6 +254,7 @@ void SubforgeProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("preset", currentProgram, nullptr);
+    state.setProperty ("uiScale", uiScale, nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -201,6 +266,7 @@ void SubforgeProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             auto tree = juce::ValueTree::fromXml (*xml);
             currentProgram = juce::jlimit (0, numPresets - 1, (int) tree.getProperty ("preset", 0));
+            uiScale = juce::jlimit (0.7f, 1.6f, (float) tree.getProperty ("uiScale", 1.0f));
             apvts.replaceState (tree);
         }
 }

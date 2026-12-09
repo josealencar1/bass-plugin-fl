@@ -36,6 +36,10 @@ struct Settings
     bool  mono = false;
     float mix  = 1.0f;
     float out  = 0.0f;
+    float harm = 0.0f;
+    float punch = 0.0f;
+    float duck = 0.0f;
+    bool  listen = false;
 };
 
 BassParams P (const Settings& s)
@@ -43,6 +47,7 @@ BassParams P (const Settings& s)
     BassParams p;
     p.bass = s.bass; p.boostOn = s.on; p.saturation = s.sat; p.satType = s.type; p.sub = s.sub;
     p.freqHz = s.freq; p.mono = s.mono; p.mix = s.mix; p.outputDb = s.out;
+    p.harmonics = s.harm; p.punch = s.punch; p.duck = s.duck; p.listen = s.listen;
     return p;
 }
 
@@ -489,11 +494,101 @@ int main()
         check (gr > 1.0f, "compressor meter shows gain reduction on loud bass (dB > 1)", gr);
     }
 
+
     //--------------------------------------------------------------------------
-    std::printf ("\n14) Performance\n");
+    std::printf ("\n14) HARMONICOS, PUNCH, DUCK, OUVIR GRAVE\n");
+    {
+        const int from = (int) (sr * 0.8), to = (int) (sr * 1.4);
+        const double amp = std::pow (10.0, -12.0 / 20.0);
+
+        // HARMONICOS: adds overtones of the bass (2nd/3rd harmonic of 60 Hz)
+        Settings h0 { 0.0f, true, 0.0f }; h0.harm = 0.0f;
+        Settings h1 = h0; h1.harm = 1.0f;
+        auto a0 = run (sr, 15, h0, sine (sr, 60.0, amp));
+        auto a1 = run (sr, 15, h1, sine (sr, 60.0, amp));
+        const double ov0 = 10.0 * std::log10 ((tonePower (a0, 0, sr, 180.0, from, to) + tonePower (a0, 0, sr, 240.0, from, to)) / tonePower (a0, 0, sr, 60.0, from, to) + 1e-30);
+        const double ov1 = 10.0 * std::log10 ((tonePower (a1, 0, sr, 180.0, from, to) + tonePower (a1, 0, sr, 240.0, from, to)) / tonePower (a1, 0, sr, 60.0, from, to) + 1e-30);
+        check (ov0 < -80.0, "HARMONICOS 0%: no overtones (dB < -80)", ov0);
+        check (ov1 > -40.0, "HARMONICOS 100%: overtones for small speakers (dB > -40)", ov1);
+        Settings hOff = h1; hOff.on = false;
+        auto aOff = run (sr, 15, hOff, sine (sr, 60.0, amp));
+        const double ovOff = 10.0 * std::log10 ((tonePower (aOff, 0, sr, 180.0, from, to) + 1e-30) / tonePower (aOff, 0, sr, 60.0, from, to));
+        check (ovOff < -80.0, "HARMONICOS with ganho OFF: no overtones (dB < -80)", ovOff);
+
+        // PUNCH: plucked bass notes -> attack/sustain ratio goes up (+) or down (-)
+        auto pluck = [=] (int, int n) {
+            const double t = std::fmod (n / sr, 0.25);
+            return (float) (0.4 * std::sin (2.0 * juce::MathConstants<double>::pi * 55.0 * n / sr) * (0.3 + 0.7 * std::exp (-t * 25.0))); };
+        auto attackRatio = [&] (const juce::AudioBuffer<float>& b)
+        {
+            double att = 0, sus = 0;
+            for (int k = 4; k < 6; ++k)
+            {
+                const int s0 = (int) (sr * 0.25 * k);
+                att += rms (b, 0, s0, s0 + (int) (sr * 0.02));
+                sus += rms (b, 0, s0 + (int) (sr * 0.15), s0 + (int) (sr * 0.22));
+            }
+            return toDb (att / sus);
+        };
+        Settings pN { 0.0f, true, 0.0f, 0, 0.0f, 150.0f };
+        Settings pP = pN; pP.punch = 1.0f;
+        Settings pM = pN; pM.punch = -1.0f;
+        const double rN = attackRatio (run (sr, 20, pN, pluck));
+        const double rP = attackRatio (run (sr, 20, pP, pluck));
+        const double rM = attackRatio (run (sr, 20, pM, pluck));
+        check (rP > rN + 1.5, "PUNCH +100%: stronger attack than neutral (dB)", rP - rN);
+        check (rM < rN - 1.5, "PUNCH -100%: smoother attack than neutral (dB)", rM - rN);
+
+        // DUCK: sidechain kick pulls the bass down, highs untouched
+        auto duckRun = [&] (float duckAmount, bool withSidechain, double toneHz)
+        {
+            BassEngine e;
+            Settings st { 0.0f, true, 0.0f }; st.duck = duckAmount;
+            e.setParameters (P (st));
+            e.prepare (sr, 256, 2);
+            const int lat = e.getLatencySamples();
+            const int len = (int) (sr * 1.5);
+            juce::AudioBuffer<float> out (2, len), buf (2, 256), sc (2, 256);
+            for (int n = 0; n < len; n += 256)
+            {
+                for (int i = 0; i < 256; ++i)
+                {
+                    const double t = (n + i) / sr;
+                    const float x = (float) (0.3 * std::sin (2.0 * juce::MathConstants<double>::pi * toneHz * t));
+                    const bool kick = std::fmod (t, 0.5) < 0.08; // kick burst every 0.5 s
+                    const float k = kick ? (float) (0.9 * std::sin (2.0 * juce::MathConstants<double>::pi * 60.0 * t)) : 0.0f;
+                    for (int c = 0; c < 2; ++c) { buf.setSample (c, i, x); sc.setSample (c, i, k); }
+                }
+                e.process (buf, withSidechain ? &sc : nullptr);
+                for (int i = 0; i < 256; ++i)
+                    if (n + i - lat >= 0 && n + i - lat < len)
+                        for (int c = 0; c < 2; ++c)
+                            out.setSample (c, n + i - lat, buf.getSample (c, i));
+            }
+            // level during kick (t = 1.02..1.06 s) relative to between kicks (1.30..1.40 s)
+            return toDb (rms (out, 0, (int) (sr * 1.02), (int) (sr * 1.06)) / rms (out, 0, (int) (sr * 1.30), (int) (sr * 1.40)));
+        };
+        const double dOn  = duckRun (1.0f, true, 50.0);
+        const double dOff = duckRun (0.0f, true, 50.0);
+        const double dNoSc = duckRun (1.0f, false, 50.0);
+        const double dHigh = duckRun (1.0f, true, 3000.0);
+        check (dOn < -10.0, "DUCK 100% + kick: bass ducks during the kick (dB < -10)", dOn);
+        check (std::abs (dOff) < 0.5, "DUCK 0%: no ducking (dB, |x|<0.5)", dOff);
+        check (std::abs (dNoSc) < 0.5, "DUCK without sidechain: no ducking (dB, |x|<0.5)", dNoSc);
+        check (std::abs (dHigh) < 0.5, "DUCK: highs are not ducked (dB, |x|<0.5)", dHigh);
+
+        // OUVIR GRAVE: only the low band comes out
+        Settings lis { 0.0f, false, 0.0f }; lis.listen = true;
+        const double l60 = gainDb (sr, 50.0, lis), l3k = gainDb (sr, 3000.0, lis);
+        check (std::abs (l60) < 0.5, "OUVIR GRAVE: bass passes (dB, |x|<0.5)", l60);
+        check (l3k < -40.0, "OUVIR GRAVE: highs muted (dB < -40)", l3k);
+    }
+
+    //--------------------------------------------------------------------------
+    std::printf ("\n15) Performance\n");
     {
         BassEngine e;
-        Settings all { 1.0f, true, 1.0f, 2, 1.0f, 150.0f, true, 0.7f, 0.0f };
+        Settings all { 1.0f, true, 1.0f, 2, 1.0f, 150.0f, true, 0.7f, 0.0f, 1.0f, 1.0f, 1.0f, false };
         e.setParameters (P (all));
         e.prepare (sr, 512, 2);
         juce::AudioBuffer<float> buf (2, 512);

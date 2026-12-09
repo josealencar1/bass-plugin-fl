@@ -1,23 +1,58 @@
 #include "PluginEditor.h"
+#include "BinaryData.h"
 
+//==============================================================================
 namespace Palette
 {
-    const juce::Colour bgTop      { 0xff17131a };
-    const juce::Colour bgBottom   { 0xff09080b };
-    const juce::Colour panelEdge  { 0xff2c2a33 };
-    const juce::Colour hot        { 0xffff3b1f };
-    const juce::Colour hotLight   { 0xffff8a1f };
-    const juce::Colour text       { 0xffece8f0 };
-    const juce::Colour textDim    { 0xff8d8896 };
-    const juce::Colour hazardYel  { 0xffffc21a };
-}
-
-static juce::Font makeFont (float size, int style = juce::Font::bold)
-{
-    return juce::Font (juce::FontOptions (size, style));
+    const juce::Colour bgTop     { 0xff131116 };
+    const juce::Colour bgBottom  { 0xff08070a };
+    const juce::Colour hairline  { 0x14ffffff };
+    const juce::Colour edge      { 0xff2a2830 };
+    const juce::Colour molten1   { 0xffffb347 };   // light
+    const juce::Colour molten2   { 0xffff6a1f };   // core
+    const juce::Colour molten3   { 0xffd92a1c };   // deep
+    const juce::Colour text      { 0xfff1edf4 };
+    const juce::Colour textDim   { 0xff8c8794 };
+    const juce::Colour textFaint { 0xff57535e };
+    const juce::Colour ice       { 0xff3fc7ff };
 }
 
 static juce::String utf8 (const char* s) { return juce::String (juce::CharPointer_UTF8 (s)); }
+
+static juce::ColourGradient moltenGradient (juce::Point<float> a, juce::Point<float> b)
+{
+    juce::ColourGradient g (Palette::molten1, a, Palette::molten3, b, false);
+    g.addColour (0.5, Palette::molten2);
+    return g;
+}
+
+//==============================================================================
+namespace Fonts
+{
+    static juce::Typeface::Ptr load (const void* data, int size)
+    {
+        return juce::Typeface::createSystemTypefaceFor (data, (size_t) size);
+    }
+
+    static juce::Typeface::Ptr typeface (Weight w)
+    {
+        static juce::Typeface::Ptr regular   = load (BinaryData::MontserratRegular_ttf,   BinaryData::MontserratRegular_ttfSize);
+        static juce::Typeface::Ptr semibold  = load (BinaryData::MontserratSemiBold_ttf,  BinaryData::MontserratSemiBold_ttfSize);
+        static juce::Typeface::Ptr extrabold = load (BinaryData::MontserratExtraBold_ttf, BinaryData::MontserratExtraBold_ttfSize);
+        switch (w)
+        {
+            case Weight::regular:   return regular;
+            case Weight::extrabold: return extrabold;
+            case Weight::semibold:  break;
+        }
+        return semibold;
+    }
+
+    juce::Font get (float height, Weight w, float kerning)
+    {
+        return juce::Font (juce::FontOptions (typeface (w)).withHeight (height).withKerningFactor (kerning));
+    }
+}
 
 //==============================================================================
 SubforgeLookAndFeel::SubforgeLookAndFeel()
@@ -25,32 +60,39 @@ SubforgeLookAndFeel::SubforgeLookAndFeel()
     setColour (juce::Slider::textBoxTextColourId,       Palette::text);
     setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
     setColour (juce::Slider::textBoxOutlineColourId,    juce::Colours::transparentBlack);
-    setColour (juce::Slider::textBoxHighlightColourId,  Palette::hot.withAlpha (0.4f));
-    setColour (juce::TextEditor::focusedOutlineColourId, Palette::hot);
+    setColour (juce::Slider::textBoxHighlightColourId,  Palette::molten2.withAlpha (0.4f));
+    setColour (juce::TextEditor::focusedOutlineColourId, Palette::molten2);
+    setColour (juce::TextEditor::backgroundColourId,     juce::Colour (0xff15141a));
     setColour (juce::Label::textWhenEditingColourId,     Palette::text);
+    setColour (juce::CaretComponent::caretColourId,      Palette::molten2);
 
-    setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff1a1920));
-    setColour (juce::ComboBox::outlineColourId,    Palette::panelEdge);
+    setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff17161c));
+    setColour (juce::ComboBox::outlineColourId,    Palette::edge);
     setColour (juce::ComboBox::textColourId,       Palette::text);
-    setColour (juce::ComboBox::arrowColourId,      Palette::hot);
-    setColour (juce::PopupMenu::backgroundColourId,            juce::Colour (0xff17161c));
+    setColour (juce::ComboBox::arrowColourId,      Palette::molten2);
+    setColour (juce::PopupMenu::backgroundColourId,            juce::Colour (0xfa141318));
     setColour (juce::PopupMenu::textColourId,                  Palette::text);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, Palette::hot.withAlpha (0.85f));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, Palette::molten2.withAlpha (0.9f));
     setColour (juce::PopupMenu::highlightedTextColourId,       juce::Colours::white);
 
-    setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xf01c1b22));
-    setColour (juce::TooltipWindow::textColourId,       Palette::text);
-    setColour (juce::TooltipWindow::outlineColourId,    Palette::hot.withAlpha (0.6f));
+    setColour (juce::TooltipWindow::textColourId, Palette::text);
+}
+
+juce::Typeface::Ptr SubforgeLookAndFeel::getTypefaceForFont (const juce::Font& f)
+{
+    // default (unnamed) fonts used by JUCE widgets -> Montserrat
+    return Fonts::get (f.getHeight(), f.isBold() ? Fonts::Weight::semibold : Fonts::Weight::regular).getTypefacePtr();
 }
 
 juce::Label* SubforgeLookAndFeel::createSliderTextBox (juce::Slider& s)
 {
     auto* l = LookAndFeel_V4::createSliderTextBox (s);
     const bool small = s.getProperties().getWithDefault ("small", false);
-    l->setFont (makeFont (small ? 14.0f : 17.0f));
+    l->setFont (Fonts::get (small ? 12.5f : 16.0f, Fonts::Weight::semibold, 0.02f));
     l->setJustificationType (juce::Justification::centred);
     l->setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
     l->setColour (juce::Label::backgroundColourId, juce::Colours::transparentBlack);
+    l->setColour (juce::Label::textColourId, Palette::text.withAlpha (0.92f));
     return l;
 }
 
@@ -59,81 +101,101 @@ void SubforgeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
 {
     using namespace juce;
 
-    const auto bounds  = Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (3.0f);
-    const float radius = jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
-    const auto  c      = bounds.getCentre();
-    const float angle  = startAngle + pos * (endAngle - startAngle);
-    const float alpha  = s.isEnabled() ? 1.0f : 0.4f;
+    const auto bounds   = Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (2.0f);
+    const float radius  = jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
+    const auto  c       = bounds.getCentre();
+    const float angle   = startAngle + pos * (endAngle - startAngle);
+    const float alpha   = s.isEnabled() ? 1.0f : 0.4f;
     const bool  bipolar = s.getProperties().getWithDefault ("bipolar", false);
+    const bool  hot     = s.isMouseOverOrDragging();
+    const bool  big     = radius > 48.0f;
 
-    // tick marks
-    const int numTicks = radius > 50.0f ? 21 : 11;
-    for (int i = 0; i < numTicks; ++i)
-    {
-        const float t  = (float) i / (float) (numTicks - 1);
-        const float a  = startAngle + t * (endAngle - startAngle);
-        const bool big = (i % 5) == 0;
-        const float r1 = radius * (big ? 0.88f : 0.92f);
-        const float r2 = radius - 1.0f;
-        const bool lit = bipolar ? ((t >= 0.5f && t <= pos + 0.001f) || (t <= 0.5f && t >= pos - 0.001f))
-                                 : (t <= pos + 0.001f);
-        const auto col = lit ? Palette::hotLight.interpolatedWith (Palette::hot, t) : Colour (0xff3a3742);
-        g.setColour (col.withMultipliedAlpha (alpha));
-        g.drawLine (Line<float> (c.getPointOnCircumference (r1, a), c.getPointOnCircumference (r2, a)),
-                    big ? jmax (1.2f, radius * 0.025f) : jmax (1.0f, radius * 0.015f));
-    }
+    // ---- value ring --------------------------------------------------------
+    const float ringR = radius * 0.86f;
+    const float thick = jmax (2.5f, radius * (big ? 0.05f : 0.07f));
 
-    // track + value arc
-    const float arcR  = radius * 0.80f;
-    const float thick = jmax (3.0f, radius * 0.075f);
     Path track;
-    track.addCentredArc (c.x, c.y, arcR, arcR, 0.0f, startAngle, endAngle, true);
-    g.setColour (Colour (0xff24222a).withMultipliedAlpha (alpha));
+    track.addCentredArc (c.x, c.y, ringR, ringR, 0.0f, startAngle, endAngle, true);
+    g.setColour (Colour (0xff1d1c22));
+    g.strokePath (track, PathStrokeType (thick + 2.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour (Colour (0xff2b2931));
     g.strokePath (track, PathStrokeType (thick, PathStrokeType::curved, PathStrokeType::rounded));
 
     const float from = bipolar ? (startAngle + endAngle) * 0.5f : startAngle;
-    if (std::abs (angle - from) > 0.01f)
+    if (std::abs (angle - from) > 0.005f)
     {
         Path value;
-        value.addCentredArc (c.x, c.y, arcR, arcR, 0.0f, jmin (from, angle), jmax (from, angle), true);
+        value.addCentredArc (c.x, c.y, ringR, ringR, 0.0f, jmin (from, angle), jmax (from, angle), true);
 
-        g.setColour (Palette::hot.withAlpha (0.18f * alpha)); // glow
-        g.strokePath (value, PathStrokeType (thick * 2.3f, PathStrokeType::curved, PathStrokeType::rounded));
-
-        g.setGradientFill (ColourGradient (Palette::hotLight, c.x - arcR, c.y + arcR,
-                                           Palette::hot,      c.x + arcR, c.y - arcR, false));
+        for (int i = 3; i >= 1; --i) // soft glow
+        {
+            g.setColour (Palette::molten2.withAlpha ((hot ? 0.07f : 0.045f) * alpha));
+            g.strokePath (value, PathStrokeType (thick + (float) i * thick * 1.4f, PathStrokeType::curved, PathStrokeType::rounded));
+        }
+        g.setGradientFill (moltenGradient ({ c.x - ringR, c.y + ringR }, { c.x + ringR, c.y - ringR }));
         g.setOpacity (alpha);
         g.strokePath (value, PathStrokeType (thick, PathStrokeType::curved, PathStrokeType::rounded));
         g.setOpacity (1.0f);
     }
 
-    // knob body
-    const float bodyR = radius * 0.64f;
-    g.setColour (Colours::black.withAlpha (0.55f));
-    g.fillEllipse (c.x - bodyR, c.y - bodyR + radius * 0.05f, bodyR * 2.0f, bodyR * 2.0f);
+    // end-point dot on the ring
+    {
+        const auto p = c.getPointOnCircumference (ringR, angle);
+        g.setColour (Colours::white.withAlpha (0.9f * alpha));
+        g.fillEllipse (Rectangle<float> (thick * 0.9f, thick * 0.9f).withCentre (p));
+    }
 
-    g.setGradientFill (ColourGradient (Colour (0xff4a4752), c.x, c.y - bodyR,
-                                       Colour (0xff141318), c.x, c.y + bodyR, false));
+    // ---- machined knob -------------------------------------------------------
+    const float bodyR = radius * 0.68f;
+
+    // soft drop shadow
+    for (int i = 0; i < 6; ++i)
+    {
+        const float grow = (float) i * radius * 0.025f;
+        g.setColour (Colours::black.withAlpha (0.10f));
+        g.fillEllipse (c.x - bodyR - grow, c.y - bodyR - grow + radius * 0.08f, (bodyR + grow) * 2.0f, (bodyR + grow) * 2.0f);
+    }
+
+    // outer skirt (knurled)
+    g.setGradientFill (ColourGradient (Colour (0xff4b4952), c.x, c.y - bodyR, Colour (0xff121115), c.x, c.y + bodyR, false));
     g.fillEllipse (c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f);
-    g.setColour (Colour (0xff5d5a66));
-    g.drawEllipse (c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f, 1.2f);
 
-    // brushed cap
-    const float capR = bodyR * 0.74f;
-    g.setGradientFill (ColourGradient (Colour (0xff2e2c35), c.x - capR, c.y - capR,
-                                       Colour (0xff1a191f), c.x + capR, c.y + capR, false));
+    const int knurls = big ? 72 : 40;
+    for (int i = 0; i < knurls; ++i)
+    {
+        const float a = angle + MathConstants<float>::twoPi * (float) i / (float) knurls;
+        const float shade = 0.5f + 0.5f * std::cos (a - MathConstants<float>::pi * 1.75f);
+        g.setColour (Colours::white.withAlpha (0.03f + 0.07f * shade));
+        g.drawLine (Line<float> (c.getPointOnCircumference (bodyR * 0.90f, a), c.getPointOnCircumference (bodyR * 0.99f, a)), 1.0f);
+    }
+
+    // top cap: brushed, slightly concave
+    const float capR = bodyR * 0.82f;
+    g.setGradientFill (ColourGradient (Colour (0xff3a3840), c.x - capR * 0.6f, c.y - capR,
+                                       Colour (0xff17161b), c.x + capR * 0.5f, c.y + capR, false));
     g.fillEllipse (c.x - capR, c.y - capR, capR * 2.0f, capR * 2.0f);
-    g.setColour (Colours::white.withAlpha (0.035f));
-    for (float r = capR * 0.25f; r < capR; r += 2.5f)
-        g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.6f);
 
-    // pointer
-    const auto p1 = c.getPointOnCircumference (bodyR * 0.25f, angle);
-    const auto p2 = c.getPointOnCircumference (bodyR * 0.88f, angle);
-    const float pw = jmax (2.0f, radius * 0.04f);
-    g.setColour (Palette::hot.withAlpha (0.35f * alpha));
-    g.drawLine (Line<float> (p1, p2), pw * 2.4f);
-    g.setColour (Colour (0xfffff1e6).withMultipliedAlpha (alpha));
+    g.setColour (Colours::white.withAlpha (0.025f));
+    for (float r = capR * 0.15f; r < capR; r += big ? 1.8f : 2.2f)
+        g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.5f);
+
+    // specular highlight
+    g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.14f), c.x - capR * 0.4f, c.y - capR * 0.9f,
+                                       Colours::transparentWhite, c.x, c.y, true));
+    g.fillEllipse (c.x - capR, c.y - capR, capR * 2.0f, capR * 2.0f);
+
+    g.setColour (Colours::black.withAlpha (0.6f));
+    g.drawEllipse (c.x - capR, c.y - capR, capR * 2.0f, capR * 2.0f, 1.0f);
+    g.setColour (Colours::white.withAlpha (0.09f));
+    g.drawEllipse (c.x - bodyR + 0.5f, c.y - bodyR + 0.5f, bodyR * 2.0f - 1.0f, bodyR * 2.0f - 1.0f, 1.0f);
+
+    // indicator: glowing slot
+    const auto p1 = c.getPointOnCircumference (capR * 0.48f, angle);
+    const auto p2 = c.getPointOnCircumference (capR * 0.86f, angle);
+    const float pw = jmax (2.0f, radius * 0.045f);
+    g.setColour (Palette::molten2.withAlpha (0.35f * alpha));
+    g.drawLine (Line<float> (p1, p2), pw * 2.6f);
+    g.setColour (Colour (0xfffff3e8).withMultipliedAlpha (alpha));
     g.drawLine (Line<float> (p1, p2), pw);
 }
 
@@ -141,25 +203,65 @@ void SubforgeLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, i
 {
     using namespace juce;
     auto r = Rectangle<float> (0.0f, 0.0f, (float) w, (float) h).reduced (0.5f);
-    g.setGradientFill (ColourGradient (Colour (0xff24222a), 0.0f, 0.0f, Colour (0xff141318), 0.0f, (float) h, false));
-    g.fillRoundedRectangle (r, 7.0f);
-    g.setColour (box.hasKeyboardFocus (true) || box.isMouseOver (true) ? Palette::hot.withAlpha (0.7f) : Palette::panelEdge);
-    g.drawRoundedRectangle (r, 7.0f, 1.2f);
+    g.setGradientFill (ColourGradient (Colour (0xff1e1d24), 0.0f, 0.0f, Colour (0xff121116), 0.0f, (float) h, false));
+    g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (box.isMouseOver (true) ? Palette::molten2.withAlpha (0.6f) : Palette::edge);
+    g.drawRoundedRectangle (r, 8.0f, 1.0f);
+    g.setColour (Colours::white.withAlpha (0.05f));
+    g.drawHorizontalLine (1, r.getX() + 8.0f, r.getRight() - 8.0f);
 
     Path arrow;
-    const float ax = (float) w - 20.0f, ay = (float) h * 0.5f;
-    arrow.addTriangle (ax - 5.0f, ay - 3.0f, ax + 5.0f, ay - 3.0f, ax, ay + 4.0f);
-    g.setColour (Palette::hot);
-    g.fillPath (arrow);
+    const float ax = (float) w - 18.0f, ay = (float) h * 0.5f;
+    arrow.startNewSubPath (ax - 4.5f, ay - 2.0f);
+    arrow.lineTo (ax, ay + 2.5f);
+    arrow.lineTo (ax + 4.5f, ay - 2.0f);
+    g.setColour (Palette::molten2);
+    g.strokePath (arrow, PathStrokeType (1.8f, PathStrokeType::curved, PathStrokeType::rounded));
 }
 
-juce::Font SubforgeLookAndFeel::getComboBoxFont (juce::ComboBox&) { return makeFont (15.0f); }
-juce::Font SubforgeLookAndFeel::getPopupMenuFont()                { return makeFont (15.0f, juce::Font::plain); }
+juce::Font SubforgeLookAndFeel::getComboBoxFont (juce::ComboBox&) { return Fonts::get (14.0f, Fonts::Weight::semibold, 0.02f); }
+juce::Font SubforgeLookAndFeel::getPopupMenuFont()                { return Fonts::get (14.0f, Fonts::Weight::regular); }
 
 void SubforgeLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
-    label.setBounds (12, 1, box.getWidth() - 36, box.getHeight() - 2);
+    label.setBounds (8, 1, box.getWidth() - 34, box.getHeight() - 2);
     label.setFont (getComboBoxFont (box));
+    label.setJustificationType (juce::Justification::centred);
+}
+
+void SubforgeLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
+{
+    g.fillAll (findColour (juce::PopupMenu::backgroundColourId));
+    g.setColour (Palette::edge);
+    g.drawRect (0, 0, w, h, 1);
+}
+
+juce::Rectangle<int> SubforgeLookAndFeel::getTooltipBounds (const juce::String& text, juce::Point<int> pos, juce::Rectangle<int> parent)
+{
+    juce::AttributedString s;
+    s.append (text, Fonts::get (13.0f, Fonts::Weight::regular), Palette::text);
+    juce::TextLayout tl;
+    tl.createLayoutWithBalancedLineLengths (s, 280.0f);
+    const int w = (int) tl.getWidth() + 24, h = (int) tl.getHeight() + 16;
+    return juce::Rectangle<int> (pos.x > parent.getCentreX() ? pos.x - (w + 12) : pos.x + 18,
+                                 pos.y > parent.getCentreY() ? pos.y - (h + 8) : pos.y + 18, w, h)
+               .constrainedWithin (parent);
+}
+
+void SubforgeLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int w, int h)
+{
+    auto r = juce::Rectangle<float> ((float) w, (float) h);
+    g.setColour (juce::Colour (0xf7151419));
+    g.fillRoundedRectangle (r, 7.0f);
+    g.setColour (Palette::molten2.withAlpha (0.55f));
+    g.drawRoundedRectangle (r.reduced (0.5f), 7.0f, 1.0f);
+
+    juce::AttributedString s;
+    s.setJustification (juce::Justification::centredLeft);
+    s.append (text, Fonts::get (13.0f, Fonts::Weight::regular), Palette::text);
+    juce::TextLayout tl;
+    tl.createLayoutWithBalancedLineLengths (s, 280.0f);
+    tl.draw (g, r.reduced (12.0f, 8.0f));
 }
 
 //==============================================================================
@@ -176,77 +278,122 @@ void PadButton::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 
     const bool active = getToggleState();
     auto r = getLocalBounds().toFloat().reduced (2.0f);
-    const float corner = jmin (10.0f, r.getHeight() * 0.25f);
+    const float corner = jmin (10.0f, r.getHeight() * 0.28f);
 
-    g.setColour (Colours::black.withAlpha (0.5f));
-    g.fillRoundedRectangle (r.translated (0.0f, 3.0f), corner);
+    for (int i = 0; i < 4; ++i) // shadow
+    {
+        g.setColour (Colours::black.withAlpha (0.12f));
+        g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.5f), corner);
+    }
 
-    Colour top    = active ? led.withMultipliedBrightness (0.55f) : Colour (0xff2a2830);
-    Colour bottom = active ? led.withMultipliedBrightness (0.25f) : Colour (0xff141318);
-    if (isOver) { top = top.brighter (0.15f); bottom = bottom.brighter (0.1f); }
+    Colour top    = active ? led.withMultipliedBrightness (0.50f).withMultipliedSaturation (0.95f) : Colour (0xff26252c);
+    Colour bottom = active ? led.withMultipliedBrightness (0.22f) : Colour (0xff131217);
+    if (isOver) { top = top.brighter (0.12f); bottom = bottom.brighter (0.08f); }
     if (isDown) std::swap (top, bottom);
 
     g.setGradientFill (ColourGradient (top, r.getX(), r.getY(), bottom, r.getX(), r.getBottom(), false));
     g.fillRoundedRectangle (r, corner);
 
-    if (active)
-    {
-        g.setColour (led.withAlpha (0.25f));
-        g.drawRoundedRectangle (r.expanded (1.5f), corner + 1.5f, 4.0f);
-    }
-    g.setColour (active ? led : Colour (0xff3d3a45));
-    g.drawRoundedRectangle (r, corner, 1.6f);
+    // top bevel
+    g.setColour (Colours::white.withAlpha (active ? 0.18f : 0.07f));
+    g.drawHorizontalLine ((int) r.getY() + 1, r.getX() + corner, r.getRight() - corner);
 
-    const float ledD = jmin (12.0f, r.getHeight() * 0.3f);
-    auto ledArea = Rectangle<float> (ledD, ledD).withCentre ({ r.getX() + ledD + 10.0f, r.getCentreY() });
     if (active)
     {
-        g.setColour (led.withAlpha (0.35f));
-        g.fillEllipse (ledArea.expanded (5.0f));
-        g.setColour (led.brighter (0.6f));
+        for (int i = 1; i <= 3; ++i)
+        {
+            g.setColour (led.withAlpha (0.10f));
+            g.drawRoundedRectangle (r.expanded ((float) i * 1.5f), corner + (float) i * 1.5f, 2.0f);
+        }
+    }
+    g.setColour (active ? led.withAlpha (0.9f) : Colour (0xff35333c));
+    g.drawRoundedRectangle (r, corner, 1.2f);
+
+    const float ledD = jmin (9.0f, r.getHeight() * 0.26f);
+    auto ledArea = Rectangle<float> (ledD, ledD).withCentre ({ r.getX() + ledD + 9.0f, r.getCentreY() });
+    if (active)
+    {
+        g.setColour (led.withAlpha (0.30f));
+        g.fillEllipse (ledArea.expanded (4.0f));
+        g.setColour (led.brighter (0.7f));
     }
     else
     {
-        g.setColour (Colour (0xff0b0a0d));
+        g.setColour (Colour (0xff09080b));
     }
     g.fillEllipse (ledArea);
     g.setColour (Colours::black.withAlpha (0.6f));
-    g.drawEllipse (ledArea, 1.0f);
+    g.drawEllipse (ledArea, 0.8f);
 
     g.setColour (active ? Colours::white : Palette::textDim);
-    g.setFont (makeFont (fontSize));
-    g.drawText (getButtonText(), r.withTrimmedLeft (ledD + 16.0f), Justification::centred);
+    g.setFont (Fonts::get (fontSize, Fonts::Weight::extrabold, 0.08f));
+    g.drawText (getButtonText(), r.withTrimmedLeft (ledD + 12.0f), Justification::centred);
 }
 
 //==============================================================================
-SegmentButton::SegmentButton (const juce::String& label, Edge e)
-    : juce::Button (label), edge (e)
+SegmentButton::SegmentButton (const juce::String& label, Edge e, bool isVertical)
+    : juce::Button (label), edge (e), vertical (isVertical)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
 
-void SegmentButton::paintButton (juce::Graphics& g, bool isOver, bool)
+void SegmentButton::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 {
     using namespace juce;
     const bool active = getToggleState();
-    auto r = getLocalBounds().toFloat().reduced (0.5f, 1.0f);
+    auto r = getLocalBounds().toFloat().reduced (0.5f);
     constexpr float cr = 7.0f;
 
+    const bool first = edge == Edge::first || edge == Edge::single;
+    const bool last  = edge == Edge::last  || edge == Edge::single;
+    const bool tl = first, tr = vertical ? first : last, bl = vertical ? last : first, br = last;
+
     Path p;
-    p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), cr, cr,
-                           edge == Edge::left, edge == Edge::right, edge == Edge::left, edge == Edge::right);
+    p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), cr, cr, tl, tr, bl, br);
 
     if (active)
-        g.setGradientFill (ColourGradient (Palette::hotLight, r.getX(), r.getY(), Palette::hot, r.getX(), r.getBottom(), false));
+        g.setGradientFill (moltenGradient (r.getTopLeft(), r.getBottomRight()));
     else
-        g.setColour (isOver ? Colour (0xff2a2830) : Colour (0xff1a1920));
+        g.setGradientFill (ColourGradient (isOver ? Colour (0xff2a2930) : Colour (0xff1c1b21), r.getX(), r.getY(),
+                                           Colour (0xff121116), r.getX(), r.getBottom(), false));
     g.fillPath (p);
-    g.setColour (active ? Palette::hot : Palette::panelEdge);
+    if (isDown && ! active)
+    {
+        g.setColour (Colours::black.withAlpha (0.2f));
+        g.fillPath (p);
+    }
+    g.setColour (active ? Palette::molten1.withAlpha (0.5f) : Palette::edge);
     g.strokePath (p, PathStrokeType (1.0f));
 
     g.setColour (active ? Colours::white : Palette::textDim);
-    g.setFont (makeFont (12.5f));
+    g.setFont (Fonts::get (11.5f, Fonts::Weight::extrabold, 0.1f));
     g.drawText (getButtonText(), r, Justification::centred);
+}
+
+//==============================================================================
+ArrowButton::ArrowButton (bool pointsRight) : juce::Button (pointsRight ? "next" : "prev"), right (pointsRight)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void ArrowButton::paintButton (juce::Graphics& g, bool isOver, bool isDown)
+{
+    using namespace juce;
+    auto r = getLocalBounds().toFloat().reduced (0.5f);
+    g.setGradientFill (ColourGradient (isOver ? Colour (0xff26252c) : Colour (0xff1c1b21), 0.0f, r.getY(),
+                                       Colour (0xff121116), 0.0f, r.getBottom(), false));
+    g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (isOver ? Palette::molten2.withAlpha (0.6f) : Palette::edge);
+    g.drawRoundedRectangle (r, 8.0f, 1.0f);
+
+    const auto c = r.getCentre().translated (isDown ? 0.5f : 0.0f, isDown ? 0.5f : 0.0f);
+    Path p;
+    const float d = right ? 1.0f : -1.0f;
+    p.startNewSubPath (c.x - 2.5f * d, c.y - 5.0f);
+    p.lineTo (c.x + 2.5f * d, c.y);
+    p.lineTo (c.x - 2.5f * d, c.y + 5.0f);
+    g.setColour (isOver ? Palette::molten1 : Palette::text.withAlpha (0.8f));
+    g.strokePath (p, PathStrokeType (1.8f, PathStrokeType::curved, PathStrokeType::rounded));
 }
 
 //==============================================================================
@@ -254,8 +401,7 @@ LevelMeter::LevelMeter (const juce::String& l, bool gr) : label (l), grMode (gr)
 
 void LevelMeter::setLevel (float valueDb)
 {
-    // fast attack, smooth release
-    displayDb = valueDb > displayDb ? valueDb : juce::jmax (valueDb, displayDb - 1.2f);
+    displayDb = valueDb > displayDb ? valueDb : juce::jmax (valueDb, displayDb - 1.0f);
     if (displayDb >= holdDb || --holdFrames <= 0)
     {
         holdDb = displayDb;
@@ -269,73 +415,312 @@ void LevelMeter::paint (juce::Graphics& g)
     using namespace juce;
     auto area = getLocalBounds().toFloat();
     auto labelArea = area.removeFromBottom (16.0f);
-    auto bar = area.reduced (area.getWidth() * 0.22f, 2.0f);
+    auto bar = area.withSizeKeepingCentre (jmin (12.0f, area.getWidth() * 0.5f), area.getHeight()).reduced (0.0f, 2.0f);
 
-    g.setColour (Colour (0xff0b0a0d));
+    g.setColour (Colour (0xff08070a));
     g.fillRoundedRectangle (bar, 3.0f);
-    g.setColour (Palette::panelEdge);
+    g.setColour (Colours::white.withAlpha (0.06f));
     g.drawRoundedRectangle (bar, 3.0f, 1.0f);
 
     auto inner = bar.reduced (2.0f);
     if (grMode)
     {
-        const float frac = jlimit (0.0f, 1.0f, displayDb / 12.0f);
-        auto fill = inner.withHeight (inner.getHeight() * frac);
-        g.setGradientFill (ColourGradient (Palette::hazardYel, 0.0f, inner.getY(), Palette::hot, 0.0f, inner.getBottom(), false));
-        g.fillRect (fill);
+        const float frac = jlimit (0.0f, 1.0f, displayDb / 18.0f);
+        g.setGradientFill (ColourGradient (Palette::molten1, 0.0f, inner.getY(), Palette::molten3, 0.0f, inner.getBottom(), false));
+        g.fillRoundedRectangle (inner.withHeight (inner.getHeight() * frac), 1.5f);
     }
     else
     {
-        auto toFrac = [] (float db) { return jlimit (0.0f, 1.0f, (db + 48.0f) / 48.0f); };
+        auto toFrac = [] (float db) { return jlimit (0.0f, 1.0f, (db + 54.0f) / 54.0f); };
         const float frac = toFrac (displayDb);
-        auto fill = inner.withTrimmedTop (inner.getHeight() * (1.0f - frac));
-        g.setGradientFill (ColourGradient (Palette::hot, 0.0f, inner.getY(), Colour (0xff2fd26b), 0.0f, inner.getBottom(), false));
-        g.fillRect (fill);
+        ColourGradient grad (Palette::molten3, 0.0f, inner.getY(), Colour (0xff2ad4a0), 0.0f, inner.getBottom(), false);
+        grad.addColour (0.25, Palette::molten1);
+        g.setGradientFill (grad);
+        g.fillRoundedRectangle (inner.withTrimmedTop (inner.getHeight() * (1.0f - frac)), 1.5f);
 
-        const float hy = inner.getBottom() - inner.getHeight() * toFrac (holdDb);
-        if (holdDb > -47.0f)
+        if (holdDb > -53.0f)
         {
-            g.setColour (holdDb > -0.5f ? Palette::hot : Palette::text.withAlpha (0.8f));
-            g.fillRect (inner.getX(), hy - 1.0f, inner.getWidth(), 2.0f);
+            const float hy = inner.getBottom() - inner.getHeight() * toFrac (holdDb);
+            g.setColour (holdDb > -0.5f ? Palette::molten3 : Palette::text.withAlpha (0.85f));
+            g.fillRect (inner.getX(), hy - 1.0f, inner.getWidth(), 1.5f);
         }
-
-        // 0 dB / -12 / -24 marks
-        g.setColour (Colours::white.withAlpha (0.15f));
-        for (float db : { -12.0f, -24.0f, -36.0f })
-            g.fillRect (inner.getX(), inner.getBottom() - inner.getHeight() * toFrac (db), inner.getWidth(), 1.0f);
     }
 
     g.setColour (Palette::textDim);
-    g.setFont (makeFont (11.0f));
+    g.setFont (Fonts::get (10.0f, Fonts::Weight::extrabold, 0.12f));
     g.drawText (label, labelArea, Justification::centred);
 }
 
 //==============================================================================
-SubforgeEditor::SubforgeEditor (SubforgeProcessor& p)
-    : AudioProcessorEditor (&p), processor (p)
+SpectrumView::SpectrumView (SubforgeProcessor& p)
+    : processor (p), freqParam (*p.apvts.getParameter (ParamIDs::freq))
 {
-    setLookAndFeel (&lnf);
+    setTooltip (utf8 ("Grave ao vivo: linha branca = som original, laranja = com o Subforge.\n"
+                      "Arraste a linha vertical para mudar a FREQU\xc3\x8aNCIA do grave."));
+}
 
+void SpectrumView::update()
+{
+    auto& e = processor.getEngine();
+    auto pull = [&] (Curve& c, bool isInput)
+    {
+        int got = isInput ? e.readAnalyzerInput (scratch.data(), fftSize)
+                          : e.readAnalyzerOutput (scratch.data(), fftSize);
+        for (int i = 0; i < got; ++i)
+        {
+            c.ring[(size_t) c.writePos] = scratch[(size_t) i];
+            c.writePos = (c.writePos + 1) & (fftSize - 1);
+        }
+        analyse (c);
+    };
+    pull (input, true);
+    pull (output, false);
+    repaint();
+}
+
+void SpectrumView::analyse (Curve& c)
+{
+    for (int i = 0; i < fftSize; ++i)
+        fftData[(size_t) i] = c.ring[(size_t) ((c.writePos + i) & (fftSize - 1))];
+    std::fill (fftData.begin() + fftSize, fftData.end(), 0.0f);
+
+    window.multiplyWithWindowingTable (fftData.data(), (size_t) fftSize);
+    fft.performFrequencyOnlyForwardTransform (fftData.data());
+
+    const float norm = 4.0f / (float) fftSize; // Hann coherent gain
+    for (int b = 0; b < fftSize / 2; ++b)
+    {
+        const float db = juce::Decibels::gainToDecibels (fftData[(size_t) b] * norm, -120.0f);
+        float& d = c.db[(size_t) b];
+        d = db > d ? 0.5f * d + 0.5f * db : juce::jmax (db, d - 1.2f);
+    }
+}
+
+juce::Rectangle<float> SpectrumView::plotArea() const
+{
+    return getLocalBounds().toFloat().reduced (14.0f, 12.0f).withTrimmedBottom (14.0f).withTrimmedRight (26.0f);
+}
+
+float SpectrumView::freqToX (float f, juce::Rectangle<float> r) const
+{
+    return r.getX() + r.getWidth() * std::log (f / minHz) / std::log (maxHz / minHz);
+}
+
+float SpectrumView::xToFreq (float x, juce::Rectangle<float> r) const
+{
+    return minHz * std::pow (maxHz / minHz, juce::jlimit (0.0f, 1.0f, (x - r.getX()) / r.getWidth()));
+}
+
+float SpectrumView::dbToY (float db, juce::Rectangle<float> r) const
+{
+    return juce::jmap (juce::jlimit (minDb, maxDb, db), minDb, maxDb, r.getBottom(), r.getY());
+}
+
+juce::Path SpectrumView::makePath (const Curve& c, juce::Rectangle<float> r, bool closed) const
+{
+    const double sr = juce::jmax (8000.0, processor.getEngine().getSampleRate());
+    const float binHz = (float) (sr / fftSize);
+
+    juce::Path p;
+    juce::Point<float> prev;
+    bool started = false;
+    for (float x = r.getX(); x <= r.getRight() + 0.1f; x += 2.0f)
+    {
+        const float f   = xToFreq (x, r);
+        const float bin = f / binHz;
+        const int   b0  = juce::jlimit (1, fftSize / 2 - 2, (int) bin);
+        const float t   = juce::jlimit (0.0f, 1.0f, bin - (float) b0);
+        // a little smoothing across neighbour bins for a calmer curve
+        auto at = [&] (int b) { return c.db[(size_t) juce::jlimit (1, fftSize / 2 - 1, b)]; };
+        const float d0 = 0.25f * at (b0 - 1) + 0.5f * at (b0) + 0.25f * at (b0 + 1);
+        const float d1 = 0.25f * at (b0) + 0.5f * at (b0 + 1) + 0.25f * at (b0 + 2);
+        const juce::Point<float> pt (x, dbToY (d0 + t * (d1 - d0), r));
+
+        if (! started)
+        {
+            if (closed) { p.startNewSubPath (x, r.getBottom()); p.lineTo (pt); }
+            else        p.startNewSubPath (pt);
+            started = true;
+        }
+        else
+        {
+            p.quadraticTo (prev, (prev + pt) * 0.5f);
+        }
+        prev = pt;
+    }
+    p.lineTo (prev);
+    if (closed)
+    {
+        p.lineTo (prev.x, r.getBottom());
+        p.closeSubPath();
+    }
+    return p;
+}
+
+void SpectrumView::paint (juce::Graphics& g)
+{
+    using namespace juce;
+    const auto r = plotArea();
+
+    // grid
+    struct GridLine { float f; bool major; };
+    const GridLine freqs[] = { { 20, true }, { 30, false }, { 40, false }, { 50, true }, { 60, false }, { 80, false },
+                               { 100, true }, { 200, true }, { 300, false }, { 400, false }, { 500, true },
+                               { 800, false }, { 1000, true }, { 2000, true } };
+    g.setFont (Fonts::get (9.5f, Fonts::Weight::semibold, 0.05f));
+    for (auto [f, major] : freqs)
+    {
+        const float x = freqToX (f, r);
+        g.setColour (Colours::white.withAlpha (major ? 0.07f : 0.03f));
+        g.drawVerticalLine (roundToInt (x), r.getY(), r.getBottom());
+        if (major)
+        {
+            g.setColour (Palette::textFaint);
+            const String label = f >= 1000 ? String ((int) (f / 1000)) + "k" : String ((int) f);
+            g.drawText (label, Rectangle<float> (x - 20.0f, r.getBottom() + 2.0f, 40.0f, 12.0f), Justification::centred);
+        }
+    }
+    for (float db = -12.0f; db > minDb; db -= 12.0f)
+    {
+        const float y = dbToY (db, r);
+        g.setColour (Colours::white.withAlpha (0.04f));
+        g.drawHorizontalLine (roundToInt (y), r.getX(), r.getRight());
+        g.setColour (Palette::textFaint);
+        g.drawText (String ((int) db), Rectangle<float> (r.getRight() + 3.0f, y - 6.0f, 24.0f, 12.0f), Justification::centredLeft);
+    }
+
+    // bass region
+    const float freq = freqParam.convertFrom0to1 (freqParam.getValue());
+    const float fx = freqToX (freq, r);
+    g.setGradientFill (ColourGradient (Palette::molten2.withAlpha (0.10f), r.getX(), r.getY(),
+                                       Palette::molten2.withAlpha (0.02f), fx, r.getY(), false));
+    g.fillRect (Rectangle<float> (r.getX(), r.getY(), fx - r.getX(), r.getHeight()));
+
+    // curves
+    {
+        Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (r.toNearestInt());
+
+        auto inPath = makePath (input, r, false);
+        g.setColour (Colours::white.withAlpha (0.28f));
+        g.strokePath (inPath, PathStrokeType (1.2f, PathStrokeType::curved, PathStrokeType::rounded));
+
+        auto outFill = makePath (output, r, true);
+        g.setGradientFill (ColourGradient (Palette::molten2.withAlpha (0.32f), 0.0f, r.getY(),
+                                           Palette::molten3.withAlpha (0.0f), 0.0f, r.getBottom(), false));
+        g.fillPath (outFill);
+
+        auto outPath = makePath (output, r, false);
+        g.setColour (Palette::molten2.withAlpha (0.18f));
+        g.strokePath (outPath, PathStrokeType (5.0f, PathStrokeType::curved, PathStrokeType::rounded));
+        g.setGradientFill (moltenGradient (r.getTopLeft(), r.getTopRight()));
+        g.strokePath (outPath, PathStrokeType (1.8f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+
+    // FREQ handle
+    const bool active = dragging || hover;
+    g.setColour (Palette::molten1.withAlpha (active ? 0.9f : 0.55f));
+    const float dashes[] = { 4.0f, 4.0f };
+    g.drawDashedLine (Line<float> (fx, r.getY() + 22.0f, fx, r.getBottom()), dashes, 2, active ? 1.6f : 1.1f);
+
+    const String label = String (roundToInt (freq)) + " Hz";
+    auto pill = Rectangle<float> (64.0f, 20.0f).withCentre ({ jlimit (r.getX() + 32.0f, r.getRight() - 32.0f, fx), r.getY() + 10.0f });
+    g.setGradientFill (moltenGradient (pill.getTopLeft(), pill.getBottomRight()));
+    g.fillRoundedRectangle (pill, 10.0f);
+    if (active)
+    {
+        g.setColour (Palette::molten1.withAlpha (0.35f));
+        g.drawRoundedRectangle (pill.expanded (2.0f), 12.0f, 2.0f);
+    }
+    g.setColour (Colours::white);
+    g.setFont (Fonts::get (11.0f, Fonts::Weight::extrabold, 0.04f));
+    g.drawText (label, pill, Justification::centred);
+
+    g.setColour (Palette::textDim);
+    g.setFont (Fonts::get (9.5f, Fonts::Weight::extrabold, 0.18f));
+    g.drawText ("GRAVE", Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 18.0f, 80.0f, 14.0f), Justification::centredLeft);
+}
+
+bool SpectrumView::nearHandle (juce::Point<float> p) const
+{
+    const auto r = plotArea();
+    const float fx = freqToX (freqParam.convertFrom0to1 (freqParam.getValue()), r);
+    return std::abs (p.x - fx) < 12.0f && r.expanded (0.0f, 12.0f).contains (p);
+}
+
+void SpectrumView::setFreqFromX (float x)
+{
+    const float f = juce::jlimit (60.0f, 250.0f, xToFreq (x, plotArea()));
+    freqParam.setValueNotifyingHost (freqParam.convertTo0to1 (f));
+}
+
+void SpectrumView::mouseMove (const juce::MouseEvent& e)
+{
+    const bool h = nearHandle (e.position);
+    if (h != hover) { hover = h; repaint(); }
+    setMouseCursor (h ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+}
+
+void SpectrumView::mouseExit (const juce::MouseEvent&) { hover = false; repaint(); }
+
+void SpectrumView::mouseDown (const juce::MouseEvent& e)
+{
+    if (! nearHandle (e.position))
+        return;
+    dragging = true;
+    freqParam.beginChangeGesture();
+    setFreqFromX (e.position.x);
+}
+
+void SpectrumView::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragging)
+        setFreqFromX (e.position.x);
+}
+
+void SpectrumView::mouseUp (const juce::MouseEvent&)
+{
+    if (dragging)
+    {
+        freqParam.endChangeGesture();
+        dragging = false;
+        repaint();
+    }
+}
+
+void SpectrumView::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! nearHandle (e.position))
+        return;
+    freqParam.beginChangeGesture();
+    freqParam.setValueNotifyingHost (freqParam.convertTo0to1 (110.0f));
+    freqParam.endChangeGesture();
+}
+
+//==============================================================================
+SubforgeView::SubforgeView (SubforgeProcessor& p)
+    : processor (p), spectrum (p)
+{
     setupKnob (bassKnob, ParamIDs::bass, bassAtt,
-               utf8 ("Aumenta o grave e deixa ele agressivo. Um compressor interno segura o volume. Duplo clique: 50%"), false);
+               utf8 ("GRAVE: aumenta o grave e deixa ele agressivo. Um compressor interno segura o volume."), false, 50.0);
     setupKnob (satKnob, ParamIDs::saturation, satAtt,
-               utf8 ("Esquenta e suja o grave. O volume \xc3\xa9 compensado sozinho. Duplo clique: 25%"), false);
+               utf8 ("SATURA\xc3\x87\xc3\x83O: esquenta e suja o grave. O volume \xc3\xa9 compensado sozinho."), false, 25.0);
     setupKnob (subKnob, ParamIDs::sub, subAtt,
-               utf8 ("Gera um sub-grave uma oitava abaixo da nota (peso extra). Funciona melhor em baixo de uma nota por vez."), true);
+               utf8 ("SUB: cria um sub-grave uma oitava abaixo da nota. Melhor em baixo de uma nota por vez."), true, 0.0);
+    setupKnob (harmKnob, ParamIDs::harmonics, harmAtt,
+               utf8 ("HARM\xc3\x94NICOS: faz o grave aparecer em celular, notebook e caixinha."), true, 30.0);
+    setupKnob (punchKnob, ParamIDs::punch, punchAtt,
+               utf8 ("PUNCH: para a direita = ataque mais forte. Para a esquerda = grave mais suave e cont\xc3\xadnuo."), true, 0.0);
+    setupKnob (duckKnob, ParamIDs::duck, duckAtt,
+               utf8 ("DUCK: abaixa o grave quando o kick bate. No FL, mande o kick para o sidechain do Subforge."), true, 0.0);
     setupKnob (freqKnob, ParamIDs::freq, freqAtt,
-               utf8 ("At\xc3\xa9 onde vai o grave: o que fica abaixo dessa frequ\xc3\xaancia recebe o GRAVE, SUB, SATURA\xc3\x87\xc3\x83O e MONO."), true);
+               utf8 ("FREQU\xc3\x8aNCIA: at\xc3\xa9 onde vai o grave tratado pelo plugin."), true, 110.0);
     setupKnob (mixKnob, ParamIDs::mix, mixAtt,
-               utf8 ("Mistura o efeito com o som original. 100% = s\xc3\xb3 efeito."), true);
+               utf8 ("MIX: mistura o efeito com o som original."), true, 100.0);
     setupKnob (outKnob, ParamIDs::output, outAtt,
-               utf8 ("Volume final do plugin."), true);
+               utf8 ("SA\xc3\x8d" "DA: volume final do plugin."), true, 0.0);
+    punchKnob.getProperties().set ("bipolar", true);
     outKnob.getProperties().set ("bipolar", true);
-
-    bassKnob.setDoubleClickReturnValue (true, 50.0);
-    satKnob.setDoubleClickReturnValue (true, 25.0);
-    subKnob.setDoubleClickReturnValue (true, 0.0);
-    freqKnob.setDoubleClickReturnValue (true, 110.0);
-    mixKnob.setDoubleClickReturnValue (true, 100.0);
-    outKnob.setDoubleClickReturnValue (true, 0.0);
 
     // ON / OFF
     boostAtt = std::make_unique<juce::ParameterAttachment> (*processor.apvts.getParameter (ParamIDs::boostOn),
@@ -344,17 +729,17 @@ SubforgeEditor::SubforgeEditor (SubforgeProcessor& p)
             const bool on = v > 0.5f;
             onButton.setToggleState (on, juce::dontSendNotification);
             offButton.setToggleState (! on, juce::dontSendNotification);
-            bassKnob.setAlpha (on ? 1.0f : 0.45f);
-            subKnob.setAlpha (on ? 1.0f : 0.45f);
+            for (auto* k : { &bassKnob, &subKnob, &harmKnob })
+                k->setAlpha (on ? 1.0f : 0.4f);
         });
     onButton.onClick  = [this] { boostAtt->setValueAsCompleteGesture (1.0f); };
     offButton.onClick = [this] { boostAtt->setValueAsCompleteGesture (0.0f); };
-    onButton.setTooltip ("Liga o ganho do grave (GRAVE + SUB).");
-    offButton.setTooltip ("Desliga o ganho do grave. O resto continua funcionando.");
+    onButton.setTooltip ("Liga o ganho do grave (GRAVE, SUB e HARMONICOS).");
+    offButton.setTooltip ("Desliga o ganho do grave. Saturacao, punch e o resto continuam funcionando.");
     addAndMakeVisible (onButton);
     addAndMakeVisible (offButton);
 
-    // saturation type
+    // saturation type (vertical segmented)
     typeAtt = std::make_unique<juce::ParameterAttachment> (*processor.apvts.getParameter (ParamIDs::satType),
         [this] (float v)
         {
@@ -362,25 +747,31 @@ SubforgeEditor::SubforgeEditor (SubforgeProcessor& p)
             for (int i = 0; i < 3; ++i)
                 typeButtons[i].setToggleState (i == t, juce::dontSendNotification);
         });
-    const juce::String typeTips[] = {
-        utf8 ("V\xc3\xa1lvula: quente e encorpado."),
-        utf8 ("Fita: suave e arredondado."),
-        utf8 ("Fuzz: agressivo e rasgado.")
-    };
+    const juce::String typeTips[] = { utf8 ("V\xc3\xa1lvula: quente e encorpado."),
+                                      utf8 ("Fita: suave e arredondado."),
+                                      utf8 ("Fuzz: agressivo e rasgado.") };
+    const SegmentButton::Edge edges[] = { SegmentButton::Edge::first, SegmentButton::Edge::middle, SegmentButton::Edge::last };
     for (int i = 0; i < 3; ++i)
     {
+        typeButtons[i].setEdge (edges[i], true);
         typeButtons[i].setButtonText (SubforgeProcessor::satTypeNames()[i].toUpperCase());
         typeButtons[i].setTooltip (typeTips[i]);
         typeButtons[i].onClick = [this, i] { typeAtt->setValueAsCompleteGesture ((float) i); };
         addAndMakeVisible (typeButtons[i]);
     }
 
-    // mono
+    // toggles
     monoAtt = std::make_unique<juce::ParameterAttachment> (*processor.apvts.getParameter (ParamIDs::mono),
         [this] (float v) { monoButton.setToggleState (v > 0.5f, juce::dontSendNotification); });
     monoButton.onClick = [this] { monoAtt->setValueAsCompleteGesture (monoButton.getToggleState() ? 0.0f : 1.0f); };
-    monoButton.setTooltip (utf8 ("Deixa o grave em mono (abaixo da FREQU\xc3\x8aNCIA). Grave mais firme e centralizado, padr\xc3\xa3o em som de pared\xc3\xa3o e club."));
+    monoButton.setTooltip (utf8 ("Grave em mono: mais firme e centralizado. Padr\xc3\xa3o em pared\xc3\xa3o e club."));
     addAndMakeVisible (monoButton);
+
+    listenAtt = std::make_unique<juce::ParameterAttachment> (*processor.apvts.getParameter (ParamIDs::listen),
+        [this] (float v) { listenButton.setToggleState (v > 0.5f, juce::dontSendNotification); });
+    listenButton.onClick = [this] { listenAtt->setValueAsCompleteGesture (listenButton.getToggleState() ? 0.0f : 1.0f); };
+    listenButton.setTooltip (utf8 ("Escuta s\xc3\xb3 o grave que o Subforge est\xc3\xa1 tratando. Lembre de desligar depois!"));
+    addAndMakeVisible (listenButton);
 
     // presets
     for (int i = 0; i < processor.getNumPrograms(); ++i)
@@ -393,11 +784,34 @@ SubforgeEditor::SubforgeEditor (SubforgeProcessor& p)
             processor.setCurrentProgram (idx);
         shownPreset = idx;
     };
+    prevPreset.onClick = [this] { stepPreset (-1); };
+    nextPreset.onClick = [this] { stepPreset (1); };
+    prevPreset.setTooltip ("Preset anterior");
+    nextPreset.setTooltip (utf8 ("Pr\xc3\xb3ximo preset"));
     addAndMakeVisible (presetBox);
+    addAndMakeVisible (prevPreset);
+    addAndMakeVisible (nextPreset);
+
+    // A/B
+    abButtons[0].setButtonText ("A");
+    abButtons[1].setButtonText ("B");
+    abButtons[0].setEdge (SegmentButton::Edge::first, false);
+    abButtons[1].setEdge (SegmentButton::Edge::last, false);
+    for (int i = 0; i < 2; ++i)
+    {
+        abButtons[i].setTooltip ("Compare dois ajustes: mexa no A, troque para o B, mexa de novo e compare.");
+        abButtons[i].onClick = [this, i] { if (processor.getABSlot() != i) processor.switchAB(); };
+        addAndMakeVisible (abButtons[i]);
+    }
+    copyButton.setTooltip ("Copia o ajuste atual para o outro lado (A ou B).");
+    copyButton.onClick = [this] { processor.copyCurrentToOther(); };
+    addAndMakeVisible (copyButton);
+
+    addAndMakeVisible (spectrum);
 
     inMeter.setTooltip ("Volume de entrada");
     outMeter.setTooltip (utf8 ("Volume de sa\xc3\xad" "da"));
-    grMeter.setTooltip (utf8 ("Quanto o compressor do grave est\xc3\xa1 segurando (dB)"));
+    grMeter.setTooltip (utf8 ("Quanto o grave est\xc3\xa1 sendo segurado (compressor + duck), em dB"));
     addAndMakeVisible (inMeter);
     addAndMakeVisible (outMeter);
     addAndMakeVisible (grMeter);
@@ -405,38 +819,54 @@ SubforgeEditor::SubforgeEditor (SubforgeProcessor& p)
     boostAtt->sendInitialUpdate();
     typeAtt->sendInitialUpdate();
     monoAtt->sendInitialUpdate();
+    listenAtt->sendInitialUpdate();
 
     setSize (baseWidth, baseHeight);
     timerCallback();
     startTimerHz (30);
 }
 
-SubforgeEditor::~SubforgeEditor()
+SubforgeView::~SubforgeView()
 {
     stopTimer();
-    setLookAndFeel (nullptr);
 }
 
-void SubforgeEditor::setupKnob (juce::Slider& k, const char* paramId,
-                                std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>& att,
-                                const juce::String& tooltip, bool small)
+void SubforgeView::setupKnob (juce::Slider& k, const char* paramId,
+                              std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>& att,
+                              const juce::String& tooltip, bool small, double defaultValue)
 {
     k.getProperties().set ("small", small);
     k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    k.setTextBoxStyle (juce::Slider::TextBoxBelow, false, small ? 80 : 90, small ? 20 : 26);
+    k.setTextBoxStyle (juce::Slider::TextBoxBelow, false, small ? 76 : 96, small ? 18 : 24);
     k.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
     k.setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
-    k.setTooltip (tooltip);
+    k.setVelocityBasedMode (false);
+    k.setMouseDragSensitivity (small ? 220 : 280);
+    k.setTooltip (tooltip + utf8 ("\nDuplo clique: volta ao padr\xc3\xa3o. Ctrl + arrastar: ajuste fino."));
     addAndMakeVisible (k);
     att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.apvts, paramId, k);
+    k.setDoubleClickReturnValue (true, defaultValue);
 }
 
-void SubforgeEditor::timerCallback()
+void SubforgeView::pumpForPreview (int frames)
+{
+    for (int i = 0; i < frames; ++i)
+        timerCallback();
+}
+
+void SubforgeView::stepPreset (int delta)
+{
+    const int n = processor.getNumPrograms();
+    processor.setCurrentProgram ((processor.getCurrentProgram() + delta + n) % n);
+}
+
+void SubforgeView::timerCallback()
 {
     auto& e = processor.getEngine();
     inMeter.setLevel (juce::Decibels::gainToDecibels (e.readInputPeak(), -100.0f));
     outMeter.setLevel (juce::Decibels::gainToDecibels (e.readOutputPeak(), -100.0f));
     grMeter.setLevel (e.readGainReductionDb());
+    spectrum.update();
 
     const int prog = processor.getCurrentProgram();
     if (prog != shownPreset)
@@ -444,165 +874,191 @@ void SubforgeEditor::timerCallback()
         shownPreset = prog;
         presetBox.setSelectedId (prog + 1, juce::dontSendNotification);
     }
+    const int ab = processor.getABSlot();
+    if (ab != shownAB)
+    {
+        shownAB = ab;
+        abButtons[0].setToggleState (ab == 0, juce::dontSendNotification);
+        abButtons[1].setToggleState (ab == 1, juce::dontSendNotification);
+    }
 }
 
 //==============================================================================
-void SubforgeEditor::buildBackground()
+void SubforgeView::drawGlassPanel (juce::Graphics& g, juce::Rectangle<float> r,
+                                   const juce::String& title, const juce::String& subtitle) const
+{
+    using namespace juce;
+    constexpr float cr = 14.0f;
+
+    for (int i = 0; i < 6; ++i) // soft shadow
+    {
+        g.setColour (Colours::black.withAlpha (0.07f));
+        g.fillRoundedRectangle (r.translated (0.0f, 3.0f + (float) i).expanded ((float) i), cr + (float) i);
+    }
+
+    g.setGradientFill (ColourGradient (Colour (0xff1c1b21), r.getX(), r.getY(),
+                                       Colour (0xff100f13), r.getX(), r.getBottom(), false));
+    g.fillRoundedRectangle (r, cr);
+
+    // glass sheen on the upper part
+    g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.035f), r.getX(), r.getY(),
+                                       Colours::transparentWhite, r.getX(), r.getY() + r.getHeight() * 0.45f, false));
+    g.fillRoundedRectangle (r, cr);
+
+    g.setColour (Colours::white.withAlpha (0.06f));
+    g.drawRoundedRectangle (r.reduced (0.5f), cr, 1.0f);
+    g.setColour (Colours::white.withAlpha (0.08f));
+    g.drawHorizontalLine (roundToInt (r.getY()) + 1, r.getX() + cr, r.getRight() - cr);
+
+    if (title.isEmpty())
+        return;
+
+    g.setColour (Palette::text);
+    g.setFont (Fonts::get (13.0f, Fonts::Weight::extrabold, 0.16f));
+    g.drawText (title, Rectangle<float> (r.getX(), r.getY() + 16.0f, r.getWidth(), 18.0f), Justification::centred);
+
+    if (subtitle.isNotEmpty())
+    {
+        g.setColour (Palette::textDim);
+        g.setFont (Fonts::get (10.5f, Fonts::Weight::regular, 0.04f));
+        g.drawText (subtitle, Rectangle<float> (r.getX(), r.getY() + 35.0f, r.getWidth(), 14.0f), Justification::centred);
+    }
+}
+
+void SubforgeView::buildBackground()
 {
     using namespace juce;
 
-    const float scale = 2.0f; // crisp on HiDPI
+    const float scale = 3.0f; // stays crisp when the window is scaled up / HiDPI
     const int W = getWidth(), H = getHeight();
     background = Image (Image::ARGB, roundToInt (W * scale), roundToInt (H * scale), true);
 
     Graphics g (background);
     g.addTransform (AffineTransform::scale (scale));
-    auto area = getLocalBounds().toFloat();
+    const auto area = getLocalBounds().toFloat();
 
     g.setGradientFill (ColourGradient (Palette::bgTop, 0.0f, 0.0f, Palette::bgBottom, 0.0f, (float) H, false));
     g.fillAll();
 
-    g.setGradientFill (ColourGradient (Palette::hot.withAlpha (0.18f), 100.0f, 20.0f,
-                                       Colours::transparentBlack, 460.0f, 240.0f, true));
+    // ember glow from the top-left + cool rim on the right
+    g.setGradientFill (ColourGradient (Palette::molten2.withAlpha (0.13f), 120.0f, -40.0f,
+                                       Colours::transparentBlack, 620.0f, 300.0f, true));
+    g.fillRect (area);
+    g.setGradientFill (ColourGradient (Colour (0xff3a3f5a).withAlpha (0.12f), (float) W + 60.0f, (float) H,
+                                       Colours::transparentBlack, (float) W - 420.0f, 200.0f, true));
     g.fillRect (area);
 
-    // brushed-metal lines
-    g.setColour (Colours::white.withAlpha (0.018f));
-    for (int i = -H; i < W; i += 4)
-        g.drawLine ((float) i, (float) H, (float) (i + H), 0.0f, 0.7f);
+    // fine brushed texture
+    g.setColour (Colours::white.withAlpha (0.010f));
+    for (int y = 0; y < H; y += 2)
+        g.drawHorizontalLine (y, 0.0f, (float) W);
 
-    // film grain
+    // subtle grain
     {
         Image::BitmapData bd (background, Image::BitmapData::readWrite);
-        Random rng (0x48a2);
+        Random rng (0x5f0e);
         for (int y = 0; y < bd.height; ++y)
             for (int x = 0; x < bd.width; ++x)
             {
                 const float n = rng.nextFloat();
-                if (n < 0.08f || n > 0.92f)
+                if (n < 0.05f || n > 0.95f)
                 {
                     auto col = bd.getPixelColour (x, y);
-                    bd.setPixelColour (x, y, n < 0.5f ? col.darker (0.25f) : col.brighter (0.12f));
+                    bd.setPixelColour (x, y, n < 0.5f ? col.darker (0.18f) : col.brighter (0.08f));
                 }
             }
     }
 
-    // thin hazard stripes along the bottom (a nod to Hazzard)
+    // ---- header -------------------------------------------------------------
     {
-        auto strip = area.removeFromBottom (6.0f);
-        Graphics::ScopedSaveState s (g);
-        g.reduceClipRegion (strip.toNearestInt());
-        g.setColour (Colour (0xff0d0c0f));
-        g.fillRect (strip);
-        g.setColour (Palette::hazardYel.withAlpha (0.55f));
-        for (float x0 = -20.0f; x0 < (float) W + 20.0f; x0 += 16.0f)
+        // emblem: hexagon with a sub wave
+        const auto ec = Point<float> (44.0f, 36.0f);
+        Path hex;
+        for (int i = 0; i < 6; ++i)
         {
-            Path p;
-            p.startNewSubPath (x0, strip.getBottom());
-            p.lineTo (x0 + 7.0f, strip.getBottom());
-            p.lineTo (x0 + 14.0f, strip.getY());
-            p.lineTo (x0 + 7.0f, strip.getY());
-            p.closeSubPath();
-            g.fillPath (p);
+            const auto pt = ec.getPointOnCircumference (17.0f, MathConstants<float>::pi / 3.0f * (float) i);
+            if (i == 0) hex.startNewSubPath (pt); else hex.lineTo (pt);
         }
+        hex.closeSubPath();
+        g.setGradientFill (moltenGradient (ec.translated (-17.0f, -17.0f), ec.translated (17.0f, 17.0f)));
+        g.fillPath (hex);
+        g.setColour (Colours::white.withAlpha (0.25f));
+        g.strokePath (hex, PathStrokeType (1.0f));
+
+        Path wave;
+        for (int i = 0; i <= 24; ++i)
+        {
+            const float t = (float) i / 24.0f;
+            const Point<float> pt (ec.x - 9.0f + 18.0f * t, ec.y + 4.5f * std::sin (t * MathConstants<float>::twoPi));
+            if (i == 0) wave.startNewSubPath (pt); else wave.lineTo (pt);
+        }
+        g.setColour (Colours::white);
+        g.strokePath (wave, PathStrokeType (2.2f, PathStrokeType::curved, PathStrokeType::rounded));
+
+        // wordmark
+        auto logoFont = Fonts::get (25.0f, Fonts::Weight::extrabold, 0.16f);
+        g.setFont (logoFont);
+        const float subW = GlyphArrangement::getStringWidth (logoFont, "SUB");
+        g.setGradientFill (moltenGradient ({ 72.0f, 20.0f }, { 72.0f + subW, 48.0f }));
+        g.drawText ("SUB", Rectangle<float> (72.0f, 18.0f, subW + 6.0f, 28.0f), Justification::centredLeft);
+        g.setColour (Palette::text);
+        g.setFont (Fonts::get (25.0f, Fonts::Weight::regular, 0.16f));
+        g.drawText ("FORGE", Rectangle<float> (72.0f + subW + 2.0f, 18.0f, 160.0f, 28.0f), Justification::centredLeft);
+
+        g.setColour (Palette::textDim);
+        g.setFont (Fonts::get (8.5f, Fonts::Weight::semibold, 0.42f));
+        g.drawText ("LOW-END ENHANCER", Rectangle<float> (73.0f, 45.0f, 200.0f, 12.0f), Justification::centredLeft);
     }
 
-    // ---- header -----------------------------------------------------------
-    g.setFont (makeFont (46.0f));
-    const String logo = "SUB";
-    const float subW = GlyphArrangement::getStringWidth (g.getCurrentFont(), logo);
-    g.setGradientFill (ColourGradient (Palette::hotLight, 26.0f, 14.0f, Palette::hot, 26.0f, 62.0f, false));
-    g.drawText (logo, Rectangle<float> (26.0f, 12.0f, subW + 4.0f, 52.0f), Justification::centredLeft);
-    g.setColour (Palette::text);
-    g.drawText ("FORGE", Rectangle<float> (26.0f + subW, 12.0f, 220.0f, 52.0f), Justification::centredLeft);
+    g.setColour (Colours::white.withAlpha (0.05f));
+    g.drawHorizontalLine (70, 24.0f, (float) W - 24.0f);
 
-    g.setColour (Palette::textDim);
-    g.setFont (makeFont (11.0f));
-    g.drawText ("BASS ENHANCER  /  SATURATOR  /  SUB", Rectangle<float> (28.0f, 58.0f, 300.0f, 14.0f),
-                Justification::centredLeft);
+    // ---- panels -------------------------------------------------------------
+    drawGlassPanel (g, spectrumPanel, {}, {});
+    drawGlassPanel (g, bassPanel,  "GRAVE", "agressivo & controlado");
+    drawGlassPanel (g, boostPanel, "GANHO", "do grave");
+    drawGlassPanel (g, satPanel,   utf8 ("SATURA\xc3\x87\xc3\x83O"), "calor & sujeira");
+    drawGlassPanel (g, meterPanel, utf8 ("N\xc3\x8dVEL"), {});
+    drawGlassPanel (g, stripPanel, {}, {});
 
-    g.setFont (makeFont (11.0f));
-    g.drawText ("PRESET", Rectangle<float> ((float) W - 344.0f, 30.0f, 60.0f, 16.0f), Justification::centredRight);
-
-    g.setColour (Palette::panelEdge);
-    g.drawLine (24.0f, 80.0f, (float) W - 24.0f, 80.0f, 1.0f);
-
-    // ---- panels -----------------------------------------------------------
-    drawPanel (g, bassPanel,  "GRAVE", "agressivo & controlado");
-    drawPanel (g, boostPanel, "GANHO DO GRAVE", "liga / desliga");
-    drawPanel (g, satPanel,   utf8 ("SATURA\xc3\x87\xc3\x83O"), "calor & sujeira");
-    drawPanel (g, meterPanel, utf8 ("N\xc3\x8dVEL"), {});
-    drawPanel (g, extraPanel, {}, {});
-
-    const String extraTitles[] = { "SUB", utf8 ("FREQU\xc3\x8aNCIA"), "MIX", utf8 ("SA\xc3\x8d" "DA"), "GRAVE MONO" };
-    for (int i = 0; i < 5; ++i)
+    const String stripTitles[] = { "SUB", utf8 ("HARM\xc3\x94NICOS"), "PUNCH", "DUCK",
+                                   utf8 ("FREQU\xc3\x8aNCIA"), "MIX", utf8 ("SA\xc3\x8d" "DA"), {} };
+    for (int i = 0; i < 8; ++i)
     {
-        g.setColour (Palette::text);
-        g.setFont (makeFont (13.0f));
-        g.drawText (extraTitles[i], extraSlots[i].withHeight (18.0f).translated (0.0f, 10.0f), Justification::centred);
+        if (stripTitles[i].isNotEmpty())
+        {
+            g.setColour (Palette::textDim);
+            g.setFont (Fonts::get (9.5f, Fonts::Weight::extrabold, 0.16f));
+            g.drawText (stripTitles[i], stripSlots[i].withHeight (14.0f).translated (0.0f, 10.0f), Justification::centred);
+        }
         if (i > 0)
         {
-            g.setColour (Palette::panelEdge);
-            g.drawLine (extraSlots[i].getX(), extraSlots[i].getY() + 14.0f, extraSlots[i].getX(), extraSlots[i].getBottom() - 14.0f, 1.0f);
+            g.setColour (Colours::white.withAlpha (0.05f));
+            g.drawVerticalLine (roundToInt (stripSlots[i].getX()), stripSlots[i].getY() + 16.0f, stripSlots[i].getBottom() - 16.0f);
         }
     }
 
-    // ---- footer: small signature detail ------------------------------------
-    const float fy = (float) H - 30.0f;
-    g.setColour (Palette::textDim.withAlpha (0.6f));
-    g.setFont (makeFont (10.5f, Font::plain));
-    g.drawText ("v" JucePlugin_VersionString "   -   4x oversampling   -   auto level",
-                Rectangle<float> (26.0f, fy, 360.0f, 18.0f), Justification::centredLeft);
+    // ---- footer: discreet signature -------------------------------------------
+    const float fy = (float) H - 24.0f;
+    g.setColour (Palette::textFaint);
+    g.setFont (Fonts::get (9.5f, Fonts::Weight::semibold, 0.12f));
+    g.drawText ("v" JucePlugin_VersionString "   /   4X OVERSAMPLING", Rectangle<float> (26.0f, fy, 300.0f, 14.0f),
+                Justification::centredLeft);
 
-    g.setFont (makeFont (11.0f, Font::italic));
-    const String madeBy = "made by ";
-    const float mw = GlyphArrangement::getStringWidth (g.getCurrentFont(), madeBy);
-    g.setFont (makeFont (11.0f, Font::bold | Font::italic));
-    const float hw = GlyphArrangement::getStringWidth (g.getCurrentFont(), "Hazzard");
-    const float sx = (float) W - 26.0f - mw - hw;
-    g.setColour (Palette::textDim.withAlpha (0.7f));
-    g.setFont (makeFont (11.0f, Font::italic));
-    g.drawText (madeBy, Rectangle<float> (sx, fy, mw + 2.0f, 18.0f), Justification::centredLeft);
-    g.setColour (Palette::hot.withAlpha (0.8f));
-    g.setFont (makeFont (11.0f, Font::bold | Font::italic));
-    g.drawText ("Hazzard", Rectangle<float> (sx + mw, fy, hw + 4.0f, 18.0f), Justification::centredLeft);
-
-    g.setColour (Colour (0xff302d36));
-    g.drawRect (getLocalBounds().toFloat(), 1.0f);
+    auto f1 = Fonts::get (9.5f, Fonts::Weight::regular, 0.06f);
+    auto f2 = Fonts::get (9.5f, Fonts::Weight::extrabold, 0.06f);
+    const float w1 = GlyphArrangement::getStringWidth (f1, "made by ");
+    const float w2 = GlyphArrangement::getStringWidth (f2, "Hazzard");
+    const float sx = (float) W - 26.0f - w1 - w2;
+    g.setColour (Palette::textFaint);
+    g.setFont (f1);
+    g.drawText ("made by ", Rectangle<float> (sx, fy, w1 + 2.0f, 14.0f), Justification::centredLeft);
+    g.setColour (Palette::molten2.withAlpha (0.7f));
+    g.setFont (f2);
+    g.drawText ("Hazzard", Rectangle<float> (sx + w1, fy, w2 + 4.0f, 14.0f), Justification::centredLeft);
 }
 
-void SubforgeEditor::drawPanel (juce::Graphics& g, juce::Rectangle<float> r,
-                                const juce::String& title, const juce::String& subtitle) const
-{
-    using namespace juce;
-
-    g.setColour (Colours::black.withAlpha (0.45f));
-    g.fillRoundedRectangle (r.translated (0.0f, 4.0f), 14.0f);
-    g.setGradientFill (ColourGradient (Colour (0xf01b1a21), r.getX(), r.getY(),
-                                       Colour (0xf00e0d11), r.getX(), r.getBottom(), false));
-    g.fillRoundedRectangle (r, 14.0f);
-    g.setColour (Palette::panelEdge);
-    g.drawRoundedRectangle (r, 14.0f, 1.2f);
-
-    if (title.isEmpty())
-        return;
-
-    g.setColour (Palette::hot);
-    g.fillRoundedRectangle (Rectangle<float> (r.getCentreX() - 16.0f, r.getY() + 10.0f, 32.0f, 3.0f), 1.5f);
-
-    g.setColour (Palette::text);
-    g.setFont (makeFont (r.getWidth() < 120.0f ? 12.0f : 17.0f));
-    g.drawText (title, Rectangle<float> (r.getX(), r.getY() + 18.0f, r.getWidth(), 22.0f), Justification::centred);
-
-    if (subtitle.isNotEmpty())
-    {
-        g.setColour (Palette::textDim);
-        g.setFont (makeFont (11.5f, Font::plain));
-        g.drawText (subtitle, Rectangle<float> (r.getX(), r.getY() + 39.0f, r.getWidth(), 16.0f), Justification::centred);
-    }
-}
-
-void SubforgeEditor::paint (juce::Graphics& g)
+void SubforgeView::paint (juce::Graphics& g)
 {
     if (background.isValid())
         g.drawImage (background, getLocalBounds().toFloat());
@@ -610,46 +1066,101 @@ void SubforgeEditor::paint (juce::Graphics& g)
         g.fillAll (Palette::bgBottom);
 }
 
-void SubforgeEditor::resized()
+void SubforgeView::resized()
 {
     using R = juce::Rectangle<float>;
-    const float top = 94.0f, h = 262.0f;
-    bassPanel  = R (24.0f,  top, 232.0f, h);
-    boostPanel = R (268.0f, top, 156.0f, h);
-    satPanel   = R (436.0f, top, 232.0f, h);
-    meterPanel = R (680.0f, top, 116.0f, h);
-    extraPanel = R (24.0f, 368.0f, 772.0f, 132.0f);
+    const float W = (float) baseWidth;
 
-    presetBox.setBounds (getWidth() - 278, 24, 254, 30);
+    // header controls
+    const float pbW = 260.0f, pbY = 20.0f, pbH = 32.0f;
+    const float pbX = (W - pbW) * 0.5f;
+    prevPreset.setBounds (R (pbX - 38.0f, pbY, 32.0f, pbH).toNearestInt());
+    presetBox.setBounds (R (pbX, pbY, pbW, pbH).toNearestInt());
+    nextPreset.setBounds (R (pbX + pbW + 6.0f, pbY, 32.0f, pbH).toNearestInt());
 
-    bassKnob.setBounds (bassPanel.withTrimmedTop (58.0f).reduced (18.0f, 6.0f).toNearestInt());
-    satKnob.setBounds (satPanel.withTrimmedTop (58.0f).withTrimmedBottom (40.0f).reduced (26.0f, 2.0f).toNearestInt());
+    copyButton.setBounds (R (W - 24.0f - 74.0f, pbY + 2.0f, 74.0f, pbH - 4.0f).toNearestInt());
+    abButtons[1].setBounds (R (W - 24.0f - 74.0f - 10.0f - 36.0f, pbY + 2.0f, 36.0f, pbH - 4.0f).toNearestInt());
+    abButtons[0].setBounds (R (W - 24.0f - 74.0f - 10.0f - 72.0f, pbY + 2.0f, 36.0f, pbH - 4.0f).toNearestInt());
 
-    auto typeRow = satPanel.withTrimmedTop (h - 44.0f).withHeight (30.0f).reduced (16.0f, 0.0f);
-    const float tw = typeRow.getWidth() / 3.0f;
+    // analyzer
+    spectrumPanel = R (24.0f, 84.0f, W - 48.0f, 168.0f);
+    spectrum.setBounds (spectrumPanel.reduced (2.0f).toNearestInt());
+
+    // main row
+    const float top = 266.0f, h = 222.0f;
+    bassPanel  = R (24.0f,  top, 250.0f, h);
+    boostPanel = R (286.0f, top, 150.0f, h);
+    satPanel   = R (448.0f, top, 330.0f, h);
+    meterPanel = R (790.0f, top, 146.0f, h);
+
+    bassKnob.setBounds (bassPanel.withTrimmedTop (54.0f).reduced (30.0f, 4.0f).toNearestInt());
+
+    auto satArea = satPanel.withTrimmedTop (54.0f).reduced (14.0f, 4.0f);
+    auto typeCol = satArea.removeFromRight (104.0f).withSizeKeepingCentre (96.0f, 108.0f).translated (0.0f, -12.0f);
+    satKnob.setBounds (satArea.reduced (12.0f, 0.0f).toNearestInt());
     for (int i = 0; i < 3; ++i)
-        typeButtons[i].setBounds (typeRow.withX (typeRow.getX() + tw * (float) i).withWidth (tw).toNearestInt());
+        typeButtons[i].setBounds (typeCol.withHeight (36.0f).translated (0.0f, 36.0f * (float) i).toNearestInt());
 
-    auto b = boostPanel.withTrimmedTop (72.0f).reduced (14.0f, 0.0f);
-    onButton.setBounds (b.removeFromTop (70.0f).toNearestInt());
-    b.removeFromTop (16.0f);
-    offButton.setBounds (b.removeFromTop (70.0f).toNearestInt());
+    auto b = boostPanel.withTrimmedTop (64.0f).reduced (16.0f, 0.0f);
+    onButton.setBounds (b.removeFromTop (60.0f).toNearestInt());
+    b.removeFromTop (14.0f);
+    offButton.setBounds (b.removeFromTop (60.0f).toNearestInt());
 
-    auto m = meterPanel.withTrimmedTop (46.0f).reduced (8.0f, 10.0f);
+    auto m = meterPanel.withTrimmedTop (42.0f).reduced (12.0f, 14.0f);
     const float mw = m.getWidth() / 3.0f;
     inMeter.setBounds (m.withWidth (mw).toNearestInt());
     outMeter.setBounds (m.withX (m.getX() + mw).withWidth (mw).toNearestInt());
     grMeter.setBounds (m.withX (m.getX() + 2.0f * mw).withWidth (mw).toNearestInt());
 
-    const float sw = extraPanel.getWidth() / 5.0f;
-    for (int i = 0; i < 5; ++i)
-        extraSlots[i] = extraPanel.withX (extraPanel.getX() + sw * (float) i).withWidth (sw);
+    // bottom strip: 7 knobs + toggle column
+    stripPanel = R (24.0f, 500.0f, W - 48.0f, 106.0f);
+    const float toggleW = 150.0f;
+    const float knobW = (stripPanel.getWidth() - toggleW) / 7.0f;
+    for (int i = 0; i < 7; ++i)
+        stripSlots[i] = stripPanel.withX (stripPanel.getX() + knobW * (float) i).withWidth (knobW);
+    stripSlots[7] = stripPanel.withX (stripPanel.getX() + knobW * 7.0f).withWidth (toggleW);
 
-    juce::Slider* smalls[] = { &subKnob, &freqKnob, &mixKnob, &outKnob };
-    for (int i = 0; i < 4; ++i)
-        smalls[i]->setBounds (extraSlots[i].withTrimmedTop (30.0f).reduced (24.0f, 6.0f).toNearestInt());
+    juce::Slider* smalls[] = { &subKnob, &harmKnob, &punchKnob, &duckKnob, &freqKnob, &mixKnob, &outKnob };
+    for (int i = 0; i < 7; ++i)
+        smalls[i]->setBounds (stripSlots[i].withTrimmedTop (24.0f).withTrimmedBottom (4.0f).reduced (14.0f, 0.0f).toNearestInt());
 
-    monoButton.setBounds (extraSlots[4].withTrimmedTop (48.0f).withHeight (48.0f).reduced (22.0f, 0.0f).toNearestInt());
+    auto tcol = stripSlots[7].reduced (14.0f, 16.0f);
+    monoButton.setBounds (tcol.removeFromTop (34.0f).toNearestInt());
+    tcol.removeFromTop (6.0f);
+    listenButton.setBounds (tcol.removeFromTop (34.0f).toNearestInt());
 
     buildBackground();
+}
+
+//==============================================================================
+SubforgeEditor::SubforgeEditor (SubforgeProcessor& p)
+    : AudioProcessorEditor (&p), processor (p), view (p)
+{
+    setLookAndFeel (&lnf);
+    addAndMakeVisible (view);
+
+    const int w = SubforgeView::baseWidth, h = SubforgeView::baseHeight;
+    setResizable (true, true);
+    setResizeLimits (juce::roundToInt (w * 0.7f), juce::roundToInt (h * 0.7f),
+                     juce::roundToInt (w * 1.6f), juce::roundToInt (h * 1.6f));
+    if (auto* c = getConstrainer())
+        c->setFixedAspectRatio ((double) w / (double) h);
+
+    const float s = juce::jlimit (0.7f, 1.6f, processor.uiScale);
+    setSize (juce::roundToInt (w * s), juce::roundToInt (h * s));
+}
+
+SubforgeEditor::~SubforgeEditor()
+{
+    setLookAndFeel (nullptr);
+}
+
+void SubforgeEditor::pumpForPreview (int frames) { view.pumpForPreview (frames); }
+
+void SubforgeEditor::resized()
+{
+    const float s = (float) getWidth() / (float) SubforgeView::baseWidth;
+    processor.uiScale = s;
+    view.setBounds (0, 0, SubforgeView::baseWidth, SubforgeView::baseHeight);
+    view.setTransform (juce::AffineTransform::scale (s));
 }
