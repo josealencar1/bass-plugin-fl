@@ -787,32 +787,14 @@ SubforgeView::SubforgeView (SubforgeProcessor& p)
     addAndMakeVisible (listenButton);
 
     // presets
-    {
-        // one submenu per style; the box shows just the preset name
-        juce::String cat;
-        juce::PopupMenu sub;
-        auto flush = [&]
-        {
-            if (cat.isNotEmpty())
-                presetBox.getRootMenu()->addSubMenu (cat, sub);
-            sub = {};
-        };
-        for (int i = 0; i < processor.getNumPrograms(); ++i)
-        {
-            const auto c = SubforgeProcessor::getPresetCategory (i);
-            if (c != cat) { flush(); cat = c; }
-            sub.addItem (i + 1, SubforgeProcessor::getPresetName (i));
-        }
-        flush();
-    }
+    rebuildPresetMenu();
     presetBox.setTooltip ("Presets prontos. Escolha um e ajuste a gosto.");
-    presetBox.onChange = [this]
-    {
-        const int idx = presetBox.getSelectedId() - 1;
-        if (idx >= 0 && idx != processor.getCurrentProgram())
-            processor.setCurrentProgram (idx);
-        shownPreset = idx;
-    };
+    presetBox.onChange = [this] { onPresetChosen (presetBox.getSelectedId()); };
+
+    saveButton.setTooltip (utf8 ("Salva o ajuste atual como um preset seu. Ele aparece no menu em \"Meus presets\"."));
+    saveButton.onClick = [this] { askToSaveUserPreset(); };
+    addAndMakeVisible (saveButton);
+
     prevPreset.onClick = [this] { stepPreset (-1); };
     nextPreset.onClick = [this] { stepPreset (1); };
     prevPreset.setTooltip ("Preset anterior");
@@ -888,8 +870,113 @@ void SubforgeView::pumpForPreview (int frames)
         timerCallback();
 }
 
+void SubforgeView::rebuildPresetMenu()
+{
+    presetBox.clear (juce::dontSendNotification);
+    auto* root = presetBox.getRootMenu();
+
+    // factory presets: one submenu per category
+    juce::String cat;
+    juce::PopupMenu sub;
+    auto flush = [&]
+    {
+        if (cat.isNotEmpty())
+            root->addSubMenu (cat, sub);
+        sub = {};
+    };
+    for (int i = 0; i < processor.getNumPrograms(); ++i)
+    {
+        const auto c = SubforgeProcessor::getPresetCategory (i);
+        if (c != cat) { flush(); cat = c; }
+        sub.addItem (i + 1, SubforgeProcessor::getPresetName (i));
+    }
+    flush();
+
+    // the user's own presets
+    userPresetFiles = SubforgeProcessor::userPresetFolder().findChildFiles (juce::File::findFiles, false, "*.subforge");
+    std::sort (userPresetFiles.begin(), userPresetFiles.end(),
+               [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
+
+    root->addSeparator();
+    juce::PopupMenu mine;
+    if (userPresetFiles.isEmpty())
+        mine.addItem (juce::PopupMenu::Item (utf8 ("(nenhum ainda: clique em SALVAR)")).setEnabled (false));
+    for (int i = 0; i < userPresetFiles.size(); ++i)
+        mine.addItem (userPresetBaseId + i, userPresetFiles.getReference (i).getFileNameWithoutExtension());
+    mine.addSeparator();
+    mine.addItem (openFolderId, "Abrir pasta dos meus presets");
+    root->addSubMenu ("Meus presets", mine);
+
+    shownPreset = -1; // let the timer re-select the current factory preset
+}
+
+void SubforgeView::onPresetChosen (int id)
+{
+    if (id == openFolderId)
+    {
+        auto folder = SubforgeProcessor::userPresetFolder();
+        folder.createDirectory();
+        folder.startAsProcess();
+        showPresetName();
+        return;
+    }
+    if (id >= userPresetBaseId && id - userPresetBaseId < userPresetFiles.size())
+    {
+        const auto f = userPresetFiles.getReference (id - userPresetBaseId);
+        if (processor.loadUserPreset (f))
+            userPresetName = f.getFileNameWithoutExtension();
+        showPresetName();
+        return;
+    }
+    if (id >= 1 && id <= processor.getNumPrograms())
+    {
+        userPresetName.clear();
+        processor.setCurrentProgram (id - 1); // choosing the same one again resets your tweaks
+        shownPreset = -1;
+    }
+}
+
+void SubforgeView::showPresetName()
+{
+    if (userPresetName.isNotEmpty())
+    {
+        presetBox.setText (userPresetName, juce::dontSendNotification);
+        presetBox.setTooltip ("Seu preset.");
+    }
+    else
+    {
+        shownPreset = -1;
+    }
+}
+
+void SubforgeView::askToSaveUserPreset()
+{
+    auto* w = new juce::AlertWindow ("Salvar preset", utf8 ("D\xc3\xaa um nome para o seu preset:"), juce::MessageBoxIconType::NoIcon, this);
+    w->addTextEditor ("name", userPresetName.isNotEmpty() ? userPresetName : juce::String ("Meu grave"));
+    w->addButton ("SALVAR", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("CANCELAR", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+
+    juce::Component::SafePointer<SubforgeView> safe (this);
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result)
+    {
+        const auto name = juce::File::createLegalFileName (w->getTextEditorContents ("name").trim());
+        if (safe == nullptr || result != 1 || name.isEmpty())
+            return;
+        auto folder = SubforgeProcessor::userPresetFolder();
+        folder.createDirectory();
+        if (safe->processor.saveUserPreset (folder.getChildFile (name + ".subforge")))
+        {
+            safe->rebuildPresetMenu();
+            safe->userPresetName = name;
+            safe->showPresetName();
+        }
+    }), true);
+}
+
 void SubforgeView::stepPreset (int delta)
 {
+    userPresetName.clear();
+    shownPreset = -1;
     const int n = processor.getNumPrograms();
     processor.setCurrentProgram ((processor.getCurrentProgram() + delta + n) % n);
 }
@@ -903,10 +990,16 @@ void SubforgeView::timerCallback()
     spectrum.update();
 
     const int prog = processor.getCurrentProgram();
-    if (prog != shownPreset)
+    if (prog != shownPreset && userPresetName.isEmpty())
     {
         shownPreset = prog;
         presetBox.setSelectedId (prog + 1, juce::dontSendNotification);
+        presetBox.setTooltip (SubforgeProcessor::getPresetHint (prog));
+    }
+    else if (prog != shownPreset && shownPreset >= 0)
+    {
+        // a factory preset was chosen from the host / arrows while a user preset was shown
+        userPresetName.clear();
     }
     const int ab = processor.getABSlot();
     if (ab != shownAB)
@@ -1164,6 +1257,7 @@ void SubforgeView::resized()
     copyButton.setBounds (R (W - 24.0f - 74.0f, pbY + 2.0f, 74.0f, pbH - 4.0f).toNearestInt());
     abButtons[1].setBounds (R (W - 24.0f - 74.0f - 10.0f - 36.0f, pbY + 2.0f, 36.0f, pbH - 4.0f).toNearestInt());
     abButtons[0].setBounds (R (W - 24.0f - 74.0f - 10.0f - 72.0f, pbY + 2.0f, 36.0f, pbH - 4.0f).toNearestInt());
+    saveButton.setBounds (R (pbX + pbW + 46.0f, pbY + 2.0f, 74.0f, pbH - 4.0f).toNearestInt());
 
     // footer: update pill (only visible when the Manager found a newer version)
     updatePill.setBounds (R ((W - 230.0f) * 0.5f, (float) baseHeight - 28.0f, 230.0f, 22.0f).toNearestInt());

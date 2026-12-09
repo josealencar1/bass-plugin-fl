@@ -3,58 +3,29 @@
 
 namespace
 {
-    // categoria, nome, grave, on, saturacao, tipo, sub, freq, mono, mix, saida, harmonicos, punch, duck
+    // categoria, nome, dica, grave, on, saturacao, tipo, sub, freq, mono, mix, saida, harmonicos, punch, duck
     const FactoryPreset presets[] = {
-        { "Essenciais", "Padr\xc3\xa3o", 50.0f, true, 25.0f, 0, 0.0f, 110.0f, false, 100.0f, 0.0f, 30.0f, 0.0f, 0.0f },
-        { "Essenciais", "Neutro", 0.0f, false, 0.0f, 0, 0.0f, 110.0f, false, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f },
-        { "Essenciais", "S\xc3\xb3 Sub", 30.0f, true, 0.0f, 1, 60.0f, 80.0f, true, 100.0f, 0.0f, 0.0f, -10.0f, 0.0f },
-        { "Essenciais", "Grave Mono (Mix)", 0.0f, true, 0.0f, 0, 0.0f, 120.0f, true, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f },
-        { "Funk", "Funk Pared\xc3\xa3o", 85.0f, true, 45.0f, 0, 25.0f, 100.0f, true, 100.0f, -3.0f, 45.0f, 35.0f, 0.0f },
-        { "Funk", "Mandel\xc3\xa3o", 80.0f, true, 65.0f, 2, 20.0f, 115.0f, true, 100.0f, -3.5f, 55.0f, 40.0f, 0.0f },
-        { "Funk", "Tamborz\xc3\xa3o Seco", 60.0f, true, 30.0f, 0, 0.0f, 130.0f, true, 100.0f, -2.0f, 35.0f, 55.0f, 0.0f },
-        { "Funk", "Funk Melody", 55.0f, true, 30.0f, 0, 10.0f, 110.0f, true, 100.0f, -1.0f, 45.0f, 10.0f, 0.0f },
-        { "Funk", "Bruxaria", 70.0f, true, 55.0f, 2, 45.0f, 80.0f, true, 100.0f, -3.0f, 30.0f, -10.0f, 0.0f },
-        { "Trap", "808 Pesado", 75.0f, true, 35.0f, 0, 45.0f, 80.0f, true, 100.0f, -2.0f, 30.0f, 0.0f, 0.0f },
-        { "Trap", "808 Distorcido", 70.0f, true, 75.0f, 2, 10.0f, 110.0f, true, 100.0f, -3.0f, 55.0f, 10.0f, 0.0f },
-        { "Trap", "808 Glide Limpo", 60.0f, true, 10.0f, 1, 20.0f, 90.0f, true, 100.0f, -1.0f, 40.0f, -15.0f, 0.0f },
-        { "Trap", "Rage", 85.0f, true, 80.0f, 2, 30.0f, 120.0f, true, 100.0f, -4.5f, 65.0f, 25.0f, 0.0f },
-        { "Trap", "Plugg Mel\xc3\xb3""dico", 50.0f, true, 25.0f, 1, 40.0f, 75.0f, true, 100.0f, -1.0f, 20.0f, -30.0f, 0.0f },
-        { "Drill", "Drill UK Slide", 65.0f, true, 45.0f, 1, 20.0f, 80.0f, true, 100.0f, -2.0f, 35.0f, -20.0f, 0.0f },
-        { "Drill", "Drill BR", 70.0f, true, 50.0f, 0, 5.0f, 120.0f, true, 100.0f, -3.0f, 45.0f, 60.0f, 0.0f },
-        { "Drill", "Drill Kick + 808", 70.0f, true, 45.0f, 2, 15.0f, 95.0f, true, 100.0f, -2.0f, 50.0f, 15.0f, 70.0f },
-        { "Phonk", "Phonk Cowbell", 85.0f, true, 80.0f, 0, 15.0f, 125.0f, true, 100.0f, -4.0f, 75.0f, 20.0f, 0.0f },
-        { "Phonk", "Brazilian Phonk", 90.0f, true, 60.0f, 0, 35.0f, 100.0f, true, 100.0f, -4.5f, 55.0f, 45.0f, 0.0f },
-        { "Phonk", "Drift Phonk", 75.0f, true, 85.0f, 2, 0.0f, 130.0f, true, 100.0f, -4.0f, 70.0f, 10.0f, 0.0f },
-        { "Brasil", "Pagod\xc3\xa3o Baiano", 70.0f, true, 35.0f, 0, 15.0f, 110.0f, true, 100.0f, -2.0f, 40.0f, 45.0f, 0.0f },
-        { "Brasil", "Piseiro", 55.0f, true, 25.0f, 1, 5.0f, 120.0f, true, 100.0f, -1.0f, 45.0f, 25.0f, 0.0f },
-        { "Brasil", "Arrocha Grave", 60.0f, true, 30.0f, 1, 30.0f, 90.0f, true, 100.0f, -1.0f, 30.0f, -10.0f, 0.0f },
-        { "Brasil", "Sertanejo", 35.0f, true, 20.0f, 0, 10.0f, 95.0f, true, 100.0f, 0.0f, 30.0f, 15.0f, 0.0f },
-        { "Brasil", "Pagode Groove", 45.0f, true, 30.0f, 1, 5.0f, 140.0f, false, 100.0f, -1.5f, 40.0f, 30.0f, 0.0f },
-        { "Latino", "Dembow", 60.0f, true, 25.0f, 0, 10.0f, 105.0f, true, 100.0f, -2.0f, 35.0f, 40.0f, 25.0f },
-        { "Latino", "Perreo Pesado", 70.0f, true, 30.0f, 1, 40.0f, 75.0f, true, 100.0f, -2.0f, 25.0f, -5.0f, 30.0f },
-        { "Eletr\xc3\xb4nica", "House", 50.0f, true, 20.0f, 0, 10.0f, 100.0f, true, 100.0f, -1.0f, 30.0f, 15.0f, 40.0f },
-        { "Eletr\xc3\xb4nica", "Tech House Rolling", 55.0f, true, 35.0f, 1, 0.0f, 120.0f, true, 100.0f, -1.0f, 40.0f, 20.0f, 50.0f },
-        { "Eletr\xc3\xb4nica", "Techno Rumble", 70.0f, true, 45.0f, 1, 20.0f, 85.0f, true, 100.0f, -2.0f, 25.0f, -30.0f, 65.0f },
-        { "Eletr\xc3\xb4nica", "Sidechain Pumping", 55.0f, true, 20.0f, 0, 10.0f, 110.0f, true, 100.0f, -1.0f, 30.0f, 0.0f, 85.0f },
-        { "Eletr\xc3\xb4nica", "Dubstep / Riddim", 80.0f, true, 95.0f, 2, 20.0f, 160.0f, true, 100.0f, -5.0f, 70.0f, 40.0f, 0.0f },
-        { "Eletr\xc3\xb4nica", "Drum & Bass Reese", 65.0f, true, 60.0f, 2, 30.0f, 150.0f, true, 100.0f, -3.0f, 60.0f, 0.0f, 0.0f },
-        { "Hip Hop / R&B", "Boom Bap", 50.0f, true, 40.0f, 1, 10.0f, 100.0f, true, 100.0f, -1.0f, 35.0f, 25.0f, 0.0f },
-        { "Hip Hop / R&B", "Lo-Fi Quente", 40.0f, true, 55.0f, 1, 15.0f, 100.0f, true, 85.0f, -1.0f, 20.0f, -25.0f, 0.0f },
-        { "Hip Hop / R&B", "R&B Suave", 40.0f, true, 10.0f, 0, 15.0f, 95.0f, false, 100.0f, 0.0f, 35.0f, -5.0f, 0.0f },
-        { "Baixo El\xc3\xa9trico", "Baixo Limpo", 40.0f, true, 10.0f, 1, 0.0f, 100.0f, false, 100.0f, 0.0f, 15.0f, 0.0f, 0.0f },
-        { "Baixo El\xc3\xa9trico", "Baixo Rock", 45.0f, true, 80.0f, 2, 0.0f, 150.0f, false, 100.0f, -2.5f, 35.0f, 25.0f, 0.0f },
-        { "Baixo El\xc3\xa9trico", "Metal Moderno", 50.0f, true, 70.0f, 2, 0.0f, 180.0f, true, 100.0f, -3.0f, 45.0f, 35.0f, 0.0f },
-        { "Baixo El\xc3\xa9trico", "Slap", 40.0f, true, 15.0f, 0, 0.0f, 160.0f, false, 100.0f, -2.0f, 40.0f, 50.0f, 0.0f },
-        { "Baixo El\xc3\xa9trico", "Jazz / Ac\xc3\xbastico", 25.0f, true, 10.0f, 1, 0.0f, 130.0f, false, 100.0f, 0.0f, 15.0f, -15.0f, 0.0f },
-        { "Baixo El\xc3\xa9trico", "Fuzz Stoner", 45.0f, true, 90.0f, 2, 10.0f, 200.0f, false, 80.0f, -3.0f, 40.0f, 0.0f, 0.0f },
-        { "Mixagem", "Celular / Fone", 30.0f, true, 15.0f, 1, 0.0f, 120.0f, true, 100.0f, 0.0f, 80.0f, 5.0f, 0.0f },
-        { "Mixagem", "Som Automotivo", 80.0f, true, 20.0f, 1, 55.0f, 65.0f, true, 100.0f, -3.0f, 10.0f, -15.0f, 0.0f },
-        { "Mixagem", "Kick + Baixo (Duck)", 60.0f, true, 30.0f, 0, 10.0f, 110.0f, true, 100.0f, -1.0f, 30.0f, 10.0f, 60.0f },
-        { "Mixagem", "Paralelo Sutil", 55.0f, true, 50.0f, 0, 10.0f, 110.0f, true, 40.0f, 0.0f, 40.0f, 10.0f, 0.0f },
-        { "Mixagem", "Master Sutil", 25.0f, true, 10.0f, 1, 0.0f, 110.0f, true, 100.0f, 0.0f, 15.0f, 0.0f, 0.0f },
-        { "Mixagem", "Quente (Fita)", 35.0f, true, 50.0f, 1, 0.0f, 120.0f, false, 100.0f, 0.0f, 20.0f, -15.0f, 0.0f },
-        { "Mixagem", "Resgatar Grave Fraco", 70.0f, true, 20.0f, 1, 40.0f, 90.0f, true, 100.0f, -1.0f, 60.0f, 0.0f, 0.0f },
-
+        { "Essenciais", "Subforge Padr\xc3\xa3o", "Ponto de partida equilibrado para qualquer grave.", 50.0f, true, 25.0f, 0, 0.0f, 110.0f, true, 100.0f, 0.0f, 30.0f, 0.0f, 0.0f },
+        { "Essenciais", "Neutro (sem efeito)", "Tudo zerado: o som passa sem mudan\xc3\xa7""a.", 0.0f, false, 0.0f, 0, 0.0f, 110.0f, false, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f },
+        { "Peso embaixo", "Sub Profundo", "Peso limpo bem embaixo. Bom para 808, funk e trap em caixa boa.", 70.0f, true, 0.0f, 1, 50.0f, 70.0f, true, 100.0f, 0.0f, 0.0f, -20.0f, 0.0f },
+        { "Peso embaixo", "808 Longo", "Cauda do 808 longa e encorpada, sem embolar.", 70.0f, true, 20.0f, 1, 35.0f, 85.0f, true, 100.0f, -2.0f, 20.0f, -45.0f, 0.0f },
+        { "Peso embaixo", "Tremor de Carro", "Muito sub para som automotivo e pared\xc3\xa3o.", 100.0f, true, 10.0f, 0, 70.0f, 60.0f, true, 100.0f, -2.0f, 0.0f, 0.0f, 0.0f },
+        { "Aparecer no celular", "Celular e Fone", "Gera harm\xc3\xb4nicos para o grave aparecer em celular, fone e caixinha.", 30.0f, true, 10.0f, 0, 0.0f, 130.0f, true, 100.0f, 0.0f, 100.0f, 10.0f, 0.0f },
+        { "Aparecer no celular", "Grave Brilhante", "Grave com presen\xc3\xa7""a e defini\xc3\xa7\xc3\xa3o na frente da mix.", 45.0f, true, 30.0f, 0, 0.0f, 160.0f, true, 100.0f, -1.0f, 70.0f, 25.0f, 0.0f },
+        { "Aparecer no celular", "Rosnado", "M\xc3\xa9""dios rosnando: grave agressivo que corta a mix.", 50.0f, true, 55.0f, 0, 10.0f, 140.0f, true, 100.0f, -2.0f, 60.0f, 10.0f, 0.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "V\xc3\xa1lvula Quente", "Satura\xc3\xa7\xc3\xa3o quente e encorpada, ainda musical.", 40.0f, true, 40.0f, 0, 0.0f, 110.0f, true, 100.0f, -1.0f, 20.0f, 0.0f, 0.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Fita Macia", "Arredonda e esquenta, tira a dureza do grave.", 35.0f, true, 50.0f, 1, 0.0f, 120.0f, false, 100.0f, -1.0f, 10.0f, -20.0f, 0.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Rasgado", "Fuzz agressivo: 808 distorcido, phonk, rage.", 60.0f, true, 75.0f, 2, 10.0f, 120.0f, true, 100.0f, -4.0f, 50.0f, 10.0f, 0.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Destru\xc3\xad""do", "Distor\xc3\xa7\xc3\xa3o no m\xc3\xa1ximo. Use com cuidado.", 60.0f, true, 100.0f, 2, 0.0f, 150.0f, true, 100.0f, -6.0f, 80.0f, 20.0f, 0.0f },
+        { "Distor\xc3\xa7\xc3\xa3o", "Sujeira em Paralelo", "Mistura grave limpo com grave rasgado: peso + sujeira.", 55.0f, true, 90.0f, 2, 0.0f, 130.0f, true, 40.0f, -1.0f, 40.0f, 0.0f, 0.0f },
+        { "Ataque", "Punch Seco", "Grave curto e batido, cada nota bem marcada.", 50.0f, true, 20.0f, 0, 0.0f, 120.0f, true, 100.0f, -2.0f, 30.0f, 80.0f, 0.0f },
+        { "Ataque", "Estalo", "Ataque estalado e brilhante, bom para slap e baixo dedilhado.", 30.0f, true, 15.0f, 0, 0.0f, 170.0f, false, 100.0f, -2.0f, 50.0f, 100.0f, 0.0f },
+        { "Ataque", "Sustentado Gordo", "Menos ataque, mais corpo: notas longas e cheias.", 70.0f, true, 25.0f, 1, 20.0f, 100.0f, true, 100.0f, -2.0f, 15.0f, -80.0f, 0.0f },
+        { "Bumbo e baixo", "Espa\xc3\xa7o pro Bumbo", "Abaixa o grave quando o bumbo bate (ligue o sidechain do bumbo).", 55.0f, true, 25.0f, 0, 10.0f, 110.0f, true, 100.0f, -1.0f, 30.0f, 10.0f, 70.0f },
+        { "Bumbo e baixo", "Pumping", "Efeito de bombeamento forte com o bumbo (sidechain).", 60.0f, true, 20.0f, 0, 10.0f, 110.0f, true, 100.0f, -1.0f, 30.0f, 0.0f, 100.0f },
+        { "Mixagem", "S\xc3\xb3 Mono no Grave", "S\xc3\xb3 deixa o grave em mono, sem mudar o timbre.", 0.0f, true, 0.0f, 0, 0.0f, 120.0f, true, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f },
+        { "Mixagem", "Polimento Sutil", "Leve melhora no grave para usar no master ou no grupo.", 25.0f, true, 10.0f, 1, 0.0f, 110.0f, true, 100.0f, 0.0f, 15.0f, 0.0f, 0.0f },
+        { "Mixagem", "Resgatar Grave Fraco", "Para baixo gravado fraco ou fino: d\xc3\xa1 peso e presen\xc3\xa7""a.", 80.0f, true, 20.0f, 1, 40.0f, 90.0f, true, 100.0f, -2.0f, 60.0f, 0.0f, 0.0f },
     };
     constexpr int numPresets = (int) (sizeof (presets) / sizeof (presets[0]));
 }
@@ -242,6 +213,11 @@ juce::String SubforgeProcessor::getPresetName (int index)
     return juce::isPositiveAndBelow (index, numPresets) ? juce::String (juce::CharPointer_UTF8 (presets[index].name)) : juce::String();
 }
 
+juce::String SubforgeProcessor::getPresetHint (int index)
+{
+    return juce::isPositiveAndBelow (index, numPresets) ? juce::String (juce::CharPointer_UTF8 (presets[index].hint)) : juce::String();
+}
+
 juce::String SubforgeProcessor::getPresetCategory (int index)
 {
     return juce::isPositiveAndBelow (index, numPresets) ? juce::String (juce::CharPointer_UTF8 (presets[index].category)) : juce::String();
@@ -298,6 +274,42 @@ void SubforgeProcessor::copyCurrentToOther()
 juce::AudioProcessorEditor* SubforgeProcessor::createEditor()
 {
     return new SubforgeEditor (*this);
+}
+
+juce::File SubforgeProcessor::userPresetFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+               .getChildFile ("Subforge").getChildFile ("Presets");
+}
+
+bool SubforgeProcessor::saveUserPreset (const juce::File& file)
+{
+    auto state = apvts.copyState();
+    state.removeProperty ("preset", nullptr);
+    state.removeProperty ("uiScale", nullptr);
+    if (auto xml = state.createXml())
+        return xml->writeTo (file);
+    return false;
+}
+
+bool SubforgeProcessor::loadUserPreset (const juce::File& file)
+{
+    auto xml = juce::parseXML (file);
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
+        return false;
+    const auto tree = juce::ValueTree::fromXml (*xml);
+
+    for (auto* p : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+        {
+            const auto child = tree.getChildWithProperty ("id", rp->getParameterID());
+            if (! child.isValid() || ! child.hasProperty ("value"))
+                continue;
+            rp->beginChangeGesture();
+            rp->setValueNotifyingHost (rp->convertTo0to1 ((float) child.getProperty ("value")));
+            rp->endChangeGesture();
+        }
+    return true;
 }
 
 void SubforgeProcessor::getStateInformation (juce::MemoryBlock& destData)

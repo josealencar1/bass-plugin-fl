@@ -183,6 +183,10 @@ private:
                     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>&,
                     const juce::String& tooltip, bool small, double defaultValue);
     void stepPreset (int delta);
+    void rebuildPresetMenu();
+    void onPresetChosen (int id);
+    void showPresetName();
+    void askToSaveUserPreset();
 
     SubforgeProcessor& processor;
 
@@ -199,6 +203,10 @@ private:
     ArrowButton prevPreset { false }, nextPreset { true };
     SegmentButton abButtons[2];
     SegmentButton copyButton { utf8Copy(), SegmentButton::Edge::single };
+    SegmentButton saveButton { "SALVAR", SegmentButton::Edge::single };
+    juce::Array<juce::File> userPresetFiles;
+    juce::String userPresetName;
+    static constexpr int openFolderId = 9999, userPresetBaseId = 10000;
 
     SpectrumView spectrum;
     UpdatePill updatePill;

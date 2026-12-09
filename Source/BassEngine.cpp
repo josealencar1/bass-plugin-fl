@@ -18,9 +18,11 @@ namespace
     constexpr float compKneeDb      = 6.0f;
 
     // Harmonic "bite"
-    constexpr float harmDrive  = 4.0f;
+    // the generator works on the bass normalised to its own envelope, so the amount of
+    // overtones depends on the knob, not on how loud the bass is
+    constexpr float harmDrive  = 6.0f;
     constexpr float harmBias   = 0.3f;
-    constexpr float harmAmount = 1.0f;   // at HARMONICOS 100 %
+    constexpr float harmAmount = 2.2f;   // at HARMONICOS 100 %
 
     // Punch / duck ranges
     constexpr float maxPunchDb = 9.0f;
@@ -72,7 +74,7 @@ void BassEngine::prepare (double sampleRate, int maxBlockSize, int numChannels)
     };
 
     using T = juce::dsp::StateVariableTPTFilterType;
-    setup (harmHighPass, spec, T::highpass, 180.0f);
+    setup (harmHighPass, spec, T::highpass, 130.0f);
     setup (harmLowPass,  spec, T::lowpass, 3000.0f);
     setup (subDetect, monoSpec, T::lowpass, 150.0f);
     setup (subLP1,    monoSpec, T::lowpass, 70.0f);
@@ -436,6 +438,8 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
         worstGr = juce::jmin (worstGr, grDb * e);
 
         const float lowGain = boost * fastDbToGain (grDb);
+        const float hEnv    = juce::jmax (compEnv * fastDbToGain (grDb), 1.0e-4f);
+        const float hInv    = 1.0f / hEnv;
 
         for (int c = 0; c < channels; ++c)
         {
@@ -443,7 +447,8 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
             const float low = lowTmp[ci];
             const float lb  = (low + subAdd) * lowGain;
 
-            const float nl = shapeValve (harmDrive * lb, harmBias) * harmNorm - lb;
+            const float u  = lb * hInv;
+            const float nl = (shapeValve (harmDrive * u, harmBias) * harmNorm - u) * hEnv;
             const float h  = harmLowPass.processSample (c, harmHighPass.processSample (c, nl));
 
             const float boosted = lb + h * harm * harmAmount;

@@ -24,6 +24,7 @@ struct FactoryPreset
 {
     const char* category;
     const char* name;
+    const char* hint;
     float bass; bool on; float sat; int type; float sub; float freq; bool mono; float mix; float out;
     float harm; float punch; float duck;
 };
@@ -55,6 +56,7 @@ public:
     const juce::String getProgramName (int index) override;
     static juce::String getPresetName (int index);
     static juce::String getPresetCategory (int index);
+    static juce::String getPresetHint (int index);
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -66,6 +68,9 @@ public:
 
     // A/B comparison (message thread only)
     void switchAB();
+    static juce::File userPresetFolder();
+    bool saveUserPreset (const juce::File&);
+    bool loadUserPreset (const juce::File&);
     void copyCurrentToOther();
     int getABSlot() const noexcept { return abSlot; }
 
