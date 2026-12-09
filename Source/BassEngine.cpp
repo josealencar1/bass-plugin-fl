@@ -104,8 +104,10 @@ void BassEngine::prepare (double sampleRate, int maxBlockSize, int numChannels)
     pfRel      = onePoleCoef (0.025, osRate);
     psAtt      = onePoleCoef (0.015, osRate);
     psRel      = onePoleCoef (0.150, osRate);
-    duckAtt    = onePoleCoef (0.001, hostRate);
-    duckRel    = onePoleCoef (0.120, hostRate);
+    duckAtt    = onePoleCoef (0.0005, hostRate); // detector
+    duckRel    = onePoleCoef (0.025, hostRate);
+    duckGrAtt  = onePoleCoef (0.002, hostRate);  // gain reduction ballistics
+    duckGrRel  = onePoleCoef (0.090, hostRate);
     dcR        = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 5.0 / osRate);
     toneCoef   = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 7000.0 / osRate);
 
@@ -130,6 +132,7 @@ void BassEngine::reset()
     compEnv = 0.0f;
     punchFast = punchSlow = 0.0f;
     duckEnv = 0.0f;
+    duckGrDb = 0.0f;
     std::fill (duckGain.begin(), duckGain.end(), 1.0f);
     subEnv = 0.0f; subFlip = 1.0f; subPositive = false;
     powIn = powOut = 0.0f;
@@ -299,11 +302,15 @@ void BassEngine::processChunk (juce::AudioBuffer<float>& buffer, int start, int 
         const float amount = duckSm.getNextValue();
         const float envDb  = juce::Decibels::gainToDecibels (duckEnv, -100.0f);
         const float t      = juce::jlimit (0.0f, 1.0f, (envDb + 40.0f) / 34.0f); // full depth at -6 dBFS
-        duckGain[(size_t) i] = fastDbToGain (-maxDuckDb * amount * t);
+        const float tgtDb  = -maxDuckDb * amount * t;
+        const float coef   = tgtDb < duckGrDb ? duckGrAtt : duckGrRel;
+        duckGrDb = tgtDb + coef * (duckGrDb - tgtDb);
+        duckGain[(size_t) i] = fastDbToGain (duckGrDb);
         minDuck = juce::jmin (minDuck, duckGain[(size_t) i]);
     }
     duckGain[(size_t) num] = duckGain[(size_t) (num - 1)];
     if (duckEnv < 1.0e-15f) duckEnv = 0.0f;
+    if (duckGrDb > -1.0e-6f) duckGrDb = 0.0f;
 
     juce::dsp::AudioBlock<float> full (buffer);
     auto block = full.getSubBlock ((size_t) start, (size_t) num)

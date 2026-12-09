@@ -127,6 +127,7 @@ private:
 
     // duck (sidechain envelope at host rate)
     float duckEnv = 0.0f, duckAtt = 0.0f, duckRel = 0.0f;
+    float duckGrDb = 0.0f, duckGrAtt = 0.0f, duckGrRel = 0.0f;
     std::vector<float> duckGain;
 
     // sub generator

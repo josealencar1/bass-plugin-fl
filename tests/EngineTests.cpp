@@ -565,13 +565,19 @@ int main()
                         for (int c = 0; c < 2; ++c)
                             out.setSample (c, n + i - lat, buf.getSample (c, i));
             }
-            // level during kick (t = 1.02..1.06 s) relative to between kicks (1.30..1.40 s)
-            return toDb (rms (out, 0, (int) (sr * 1.02), (int) (sr * 1.06)) / rms (out, 0, (int) (sr * 1.30), (int) (sr * 1.40)));
+            // level during kick (t = 1.02..1.06 s) relative to the steady level (no kick, separate run)
+            return std::make_pair (rms (out, 0, (int) (sr * 1.02), (int) (sr * 1.06)),
+                                   rms (out, 0, (int) (sr * 1.36), (int) (sr * 1.46)));
         };
-        const double dOn  = duckRun (1.0f, true, 50.0);
-        const double dOff = duckRun (0.0f, true, 50.0);
-        const double dNoSc = duckRun (1.0f, false, 50.0);
-        const double dHigh = duckRun (1.0f, true, 3000.0);
+        const double ref50 = duckRun (0.0f, false, 50.0).second;
+        const double ref3k = duckRun (0.0f, false, 3000.0).second;
+        const auto on50 = duckRun (1.0f, true, 50.0);
+        const double dOn   = toDb (on50.first / ref50);
+        const double dBack = toDb (on50.second / ref50);
+        const double dOff  = toDb (duckRun (0.0f, true, 50.0).first / ref50);
+        const double dNoSc = toDb (duckRun (1.0f, false, 50.0).first / ref50);
+        const double dHigh = toDb (duckRun (1.0f, true, 3000.0).first / ref3k);
+        check (dBack > -1.5, "DUCK: bass is back ~0.3 s after the kick (dB > -1.5)", dBack);
         check (dOn < -10.0, "DUCK 100% + kick: bass ducks during the kick (dB < -10)", dOn);
         check (std::abs (dOff) < 0.5, "DUCK 0%: no ducking (dB, |x|<0.5)", dOff);
         check (std::abs (dNoSc) < 0.5, "DUCK without sidechain: no ducking (dB, |x|<0.5)", dNoSc);

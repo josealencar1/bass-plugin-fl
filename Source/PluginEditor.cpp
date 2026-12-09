@@ -527,14 +527,26 @@ juce::Path SpectrumView::makePath (const Curve& c, juce::Rectangle<float> r, boo
     for (float x = r.getX(); x <= r.getRight() + 0.1f; x += 2.0f)
     {
         const float f   = xToFreq (x, r);
-        const float bin = f / binHz;
-        const int   b0  = juce::jlimit (1, fftSize / 2 - 2, (int) bin);
-        const float t   = juce::jlimit (0.0f, 1.0f, bin - (float) b0);
-        // a little smoothing across neighbour bins for a calmer curve
-        auto at = [&] (int b) { return c.db[(size_t) juce::jlimit (1, fftSize / 2 - 1, b)]; };
-        const float d0 = 0.25f * at (b0 - 1) + 0.5f * at (b0) + 0.25f * at (b0 + 1);
-        const float d1 = 0.25f * at (b0) + 0.5f * at (b0 + 1) + 0.25f * at (b0 + 2);
-        const juce::Point<float> pt (x, dbToY (d0 + t * (d1 - d0), r));
+        // 1/6-octave power smoothing (calm, readable curve like pro analyzers)
+        const int lo = juce::jlimit (1, fftSize / 2 - 1, (int) std::floor (f * 0.944f / binHz));
+        const int hi = juce::jlimit (lo, fftSize / 2 - 1, (int) std::ceil (f * 1.059f / binHz));
+        float sum = 0.0f;
+        for (int b = lo; b <= hi; ++b)
+            sum += std::pow (10.0f, c.db[(size_t) b] * 0.1f);
+        // interpolate when fewer than 2 bins fall inside the band (very low frequencies)
+        float level;
+        if (hi - lo < 3)
+        {
+            const float bin = f / binHz;
+            const int b0 = juce::jlimit (1, fftSize / 2 - 2, (int) bin);
+            const float t = juce::jlimit (0.0f, 1.0f, bin - (float) b0);
+            level = c.db[(size_t) b0] + t * (c.db[(size_t) b0 + 1] - c.db[(size_t) b0]);
+        }
+        else
+        {
+            level = 10.0f * std::log10 (sum / (float) (hi - lo + 1) + 1.0e-12f);
+        }
+        const juce::Point<float> pt (x, dbToY (level, r));
 
         if (! started)
         {
@@ -754,7 +766,8 @@ SubforgeView::SubforgeView (SubforgeProcessor& p)
     for (int i = 0; i < 3; ++i)
     {
         typeButtons[i].setEdge (edges[i], true);
-        typeButtons[i].setButtonText (SubforgeProcessor::satTypeNames()[i].toUpperCase());
+        const juce::String upper[] = { utf8 ("V\xc3\x81LVULA"), "FITA", "FUZZ" };
+        typeButtons[i].setButtonText (upper[i]);
         typeButtons[i].setTooltip (typeTips[i]);
         typeButtons[i].onClick = [this, i] { typeAtt->setValueAsCompleteGesture ((float) i); };
         addAndMakeVisible (typeButtons[i]);
@@ -836,6 +849,9 @@ void SubforgeView::setupKnob (juce::Slider& k, const char* paramId,
                               const juce::String& tooltip, bool small, double defaultValue)
 {
     k.getProperties().set ("small", small);
+    k.setColour (juce::Slider::textBoxOutlineColourId,    juce::Colours::transparentBlack);
+    k.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
+    k.setColour (juce::Slider::textBoxTextColourId,       Palette::text);
     k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     k.setTextBoxStyle (juce::Slider::TextBoxBelow, false, small ? 76 : 96, small ? 18 : 24);
     k.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
@@ -1138,6 +1154,7 @@ SubforgeEditor::SubforgeEditor (SubforgeProcessor& p)
 {
     setLookAndFeel (&lnf);
     addAndMakeVisible (view);
+    view.sendLookAndFeelChange(); // make every child pick up fonts & colours
 
     const int w = SubforgeView::baseWidth, h = SubforgeView::baseHeight;
     setResizable (true, true);
