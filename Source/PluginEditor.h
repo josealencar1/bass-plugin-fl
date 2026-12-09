@@ -4,6 +4,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include "PluginProcessor.h"
+#include "UpdateInfo.h"
 
 //==============================================================================
 /** Embedded Montserrat typefaces (OFL), identical on every machine. */
@@ -140,6 +141,23 @@ private:
 };
 
 //==============================================================================
+/** Small footer pill shown when Subforge Manager has found a newer version.
+    Reads a text file written by the Manager: no network access inside the DAW. */
+class UpdatePill : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    UpdatePill();
+    void paint (juce::Graphics&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override  { repaint(); }
+    void mouseUp (const juce::MouseEvent&) override;
+    bool hasUpdate() const { return newVersion.isNotEmpty(); }
+
+private:
+    juce::String newVersion;
+};
+
+//==============================================================================
 /** The whole plugin UI, laid out at a fixed base size (scaled by the editor). */
 class SubforgeView : public juce::Component, private juce::Timer
 {
@@ -183,6 +201,7 @@ private:
     SegmentButton copyButton { utf8Copy(), SegmentButton::Edge::single };
 
     SpectrumView spectrum;
+    UpdatePill updatePill;
     LevelMeter inMeter { "IN", false }, outMeter { "OUT", false }, grMeter { "GR", true };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>

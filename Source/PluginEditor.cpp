@@ -819,6 +819,8 @@ SubforgeView::SubforgeView (SubforgeProcessor& p)
     copyButton.setTooltip ("Copia o ajuste atual para o outro lado (A ou B).");
     copyButton.onClick = [this] { processor.copyCurrentToOther(); };
     addAndMakeVisible (copyButton);
+    addChildComponent (updatePill);
+    updatePill.setVisible (updatePill.hasUpdate());
 
     addAndMakeVisible (spectrum);
 
@@ -1074,6 +1076,55 @@ void SubforgeView::buildBackground()
     g.drawText ("Hazzard", Rectangle<float> (sx + w1, fy, w2 + 4.0f, 14.0f), Justification::centredLeft);
 }
 
+//==============================================================================
+UpdatePill::UpdatePill()
+{
+    const auto f = UpdateInfo::latestVersionFile();
+    if (f.existsAsFile())
+    {
+        const auto v = f.loadFileAsString().trim();
+        if (v.isNotEmpty() && UpdateInfo::compareVersions (JucePlugin_VersionString, v) < 0)
+            newVersion = v;
+    }
+    setVisible (hasUpdate());
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTooltip (utf8 ("Clique para abrir o Subforge Manager e atualizar (feche o FL Studio antes de instalar)."));
+}
+
+void UpdatePill::paint (juce::Graphics& g)
+{
+    using namespace juce;
+    const auto b = getLocalBounds().toFloat().reduced (0.5f);
+    const bool over = isMouseOver();
+    g.setGradientFill (moltenGradient (b.getTopLeft(), b.getBottomRight()));
+    g.setOpacity (over ? 0.32f : 0.2f);
+    g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+    g.setOpacity (1.0f);
+    g.setColour (Palette::molten2.withAlpha (over ? 1.0f : 0.75f));
+    g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+
+    const float dot = 5.0f;
+    g.setColour (Palette::molten1);
+    g.fillEllipse (b.getX() + 9.0f, b.getCentreY() - dot * 0.5f, dot, dot);
+
+    g.setColour (Palette::text);
+    g.setFont (Fonts::get (9.5f, Fonts::Weight::semibold, 0.1f));
+    g.drawText (utf8 ("NOVA VERS\xc3\x83O v") + newVersion + utf8 ("  \xe2\x80\xa2  ATUALIZAR"),
+                b.withTrimmedLeft (14.0f), Justification::centred);
+}
+
+void UpdatePill::mouseUp (const juce::MouseEvent& e)
+{
+    if (! e.mouseWasClicked())
+        return;
+   #if JUCE_WINDOWS
+    const auto exe = UpdateInfo::managerInstallDir().getChildFile (UpdateInfo::managerExe);
+    if (exe.existsAsFile() && exe.startAsProcess())
+        return;
+   #endif
+    juce::URL (UpdateInfo::releasesPageUrl()).launchInDefaultBrowser();
+}
+
 void SubforgeView::paint (juce::Graphics& g)
 {
     if (background.isValid())
@@ -1097,6 +1148,9 @@ void SubforgeView::resized()
     copyButton.setBounds (R (W - 24.0f - 74.0f, pbY + 2.0f, 74.0f, pbH - 4.0f).toNearestInt());
     abButtons[1].setBounds (R (W - 24.0f - 74.0f - 10.0f - 36.0f, pbY + 2.0f, 36.0f, pbH - 4.0f).toNearestInt());
     abButtons[0].setBounds (R (W - 24.0f - 74.0f - 10.0f - 72.0f, pbY + 2.0f, 36.0f, pbH - 4.0f).toNearestInt());
+
+    // footer: update pill (only visible when the Manager found a newer version)
+    updatePill.setBounds (R ((W - 230.0f) * 0.5f, (float) baseHeight - 28.0f, 230.0f, 22.0f).toNearestInt());
 
     // analyzer
     spectrumPanel = R (24.0f, 84.0f, W - 48.0f, 168.0f);

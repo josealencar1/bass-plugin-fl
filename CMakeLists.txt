@@ -105,3 +105,42 @@ if (HAZZARD_BUILD_PREVIEW)
         PUBLIC
             juce::juce_recommended_config_flags)
 endif()
+
+# ---------------------------------------------------------------------------
+# Subforge Manager: small app that installs, updates and uninstalls the plugin
+# (downloads the newest version from GitHub Releases).
+option(HAZZARD_BUILD_MANAGER "Build the Subforge Manager app" ON)
+
+if (HAZZARD_BUILD_MANAGER)
+    juce_add_gui_app(SubforgeManager
+        PRODUCT_NAME "SubforgeManager"
+        COMPANY_NAME "Hazzard"
+        VERSION      "${PROJECT_VERSION}")
+    target_sources(SubforgeManager PRIVATE
+        Source/Manager/Main.cpp
+        Source/Manager/Updater.cpp
+        Source/Manager/WinHelpers.cpp)
+    target_include_directories(SubforgeManager PRIVATE Source)
+    if (WIN32)
+        set(_mgr_curl 0)
+    else()
+        set(_mgr_curl 1)
+    endif()
+    target_compile_definitions(SubforgeManager PRIVATE
+        SUBFORGE_VERSION="${PROJECT_VERSION}"
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=${_mgr_curl}
+        JUCE_APPLICATION_NAME_STRING="Subforge Manager"
+        JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}"
+        JUCE_DISPLAY_SPLASH_SCREEN=0)
+    target_link_libraries(SubforgeManager
+        PRIVATE
+            SubforgeData
+            juce::juce_gui_basics
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+    if (NOT WIN32 AND NOT APPLE)
+        target_link_libraries(SubforgeManager PRIVATE curl)
+    endif()
+endif()
