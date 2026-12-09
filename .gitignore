@@ -1,0 +1,6 @@
+build/
+build-*/
+previews/
+.DS_Store
+*.user
+.vs/

@@ -1,0 +1,33 @@
+HAZZARD BASS - made by Hazzard
+==============================
+
+COMO INSTALAR NO FL STUDIO (Windows)
+
+1. Copie a pasta "Hazzard Bass.vst3" para:
+      C:\Program Files\Common Files\VST3\
+
+2. Abra o FL Studio e va em:
+      Options > Manage plugins > Find more plugins (ou "Find installed plugins")
+
+3. Procure por "Hazzard Bass" na lista e marque a estrelinha (favorito).
+
+4. No Mixer, clique num slot vazio do canal do baixo e escolha "Hazzard Bass".
+
+
+CONTROLES
+
+  GRAVE (botao que gira)
+      Aumenta o grave e deixa ele agressivo, mas um compressor interno
+      segura o volume pra nao ficar barulhento.
+
+  GANHO DO GRAVE - ON / OFF
+      ON  = liga o reforco de grave
+      OFF = desliga (o som do grave passa limpo)
+      A troca e suave, sem estalo.
+
+  SATURACAO (botao que gira)
+      Esquenta e "suja" o grave. O volume e compensado automaticamente,
+      entao aumenta a presenca sem aumentar o barulho.
+
+  Dica: clique duas vezes num botao para voltar ao valor padrao.
+        Clique no numero embaixo do botao para digitar um valor.
