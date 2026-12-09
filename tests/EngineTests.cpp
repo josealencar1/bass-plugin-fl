@@ -1,4 +1,4 @@
-// Hazzard Bass - automatic DSP tests (made by Hazzard)
+// Subforge - automatic DSP tests (made by Hazzard)
 //
 // We can't listen from here, so we measure: frequency response, level,
 // clicks, NaN/Inf, peaks, sample-rate and block-size independence.
@@ -30,7 +30,21 @@ struct Settings
     float bass = 0.5f;
     bool  on   = true;
     float sat  = 0.0f;
+    int   type = 0;
+    float sub  = 0.0f;
+    float freq = 110.0f;
+    bool  mono = false;
+    float mix  = 1.0f;
+    float out  = 0.0f;
 };
+
+BassParams P (const Settings& s)
+{
+    BassParams p;
+    p.bass = s.bass; p.boostOn = s.on; p.saturation = s.sat; p.satType = s.type; p.sub = s.sub;
+    p.freqHz = s.freq; p.mono = s.mono; p.mix = s.mix; p.outputDb = s.out;
+    return p;
+}
 
 /** Runs the engine and returns the output (latency removed). */
 juce::AudioBuffer<float> run (double sr, int seconds10ths, const Settings& st, Gen gen,
@@ -38,7 +52,7 @@ juce::AudioBuffer<float> run (double sr, int seconds10ths, const Settings& st, G
                               std::function<void (BassEngine&, int)> perBlock = {})
 {
     BassEngine e;
-    e.setParameters (st.bass, st.on, st.sat);
+    e.setParameters (P (st));
     e.prepare (sr, block, channels);
     const int lat = e.getLatencySamples();
     const int len = (int) (sr * seconds10ths / 10.0);
@@ -119,6 +133,20 @@ float maxStep (const juce::AudioBuffer<float>& b, int ch, int from)
     return m;
 }
 
+/** Energy of one frequency (Hann windowed), channel ch. */
+double tonePower (const juce::AudioBuffer<float>& b, int ch, double sr, double f, int from, int to)
+{
+    const double w = 2.0 * juce::MathConstants<double>::pi * f / sr;
+    double re = 0, im = 0;
+    for (int i = from; i < to; ++i)
+    {
+        const double win = 0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (i - from) / (to - from));
+        re += b.getSample (ch, i) * win * std::cos (w * i);
+        im += b.getSample (ch, i) * win * std::sin (w * i);
+    }
+    return re * re + im * im;
+}
+
 /** Harmonic energy above the fundamental, relative to total, in dB. */
 double thdDb (const juce::AudioBuffer<float>& b, double sr, double f0, int from, int to)
 {
@@ -146,7 +174,7 @@ double thdDb (const juce::AudioBuffer<float>& b, double sr, double f0, int from,
 int main()
 {
     const double sr = 48000.0;
-    std::printf ("Hazzard Bass - DSP tests\n\n");
+    std::printf ("Subforge - DSP tests\n\n");
 
     //--------------------------------------------------------------------------
     std::printf ("1) Neutral settings must not change the sound\n");
@@ -226,7 +254,7 @@ int main()
         const double amp = std::pow (10.0, -12.0 / 20.0);
         auto steady = run (sr, 20, { 1.0f, true, 0.5f }, sine (sr, 60.0, amp));
         auto toggled = run (sr, 20, { 1.0f, true, 0.5f }, sine (sr, 60.0, amp), 256, 2,
-                            [] (BassEngine& e, int blk) { e.setParameters (1.0f, (blk / 20) % 2 == 0, 0.5f); });
+                            [] (BassEngine& e, int blk) { e.setParameters (P ({ 1.0f, (blk / 20) % 2 == 0, 0.5f })); });
         const float sSteady = maxStep (steady, 0, (int) (sr * 0.3));
         const float sToggle = maxStep (toggled, 0, (int) (sr * 0.3));
         check (sToggle < sSteady * 1.6f, "max sample jump while toggling vs steady (ratio < 1.6)", sToggle / sSteady);
@@ -236,7 +264,7 @@ int main()
         auto endHi = run (sr, 20, { 1.0f, true, 1.0f }, sine (sr, 60.0, amp), 128);
         const float sEnds = juce::jmax (maxStep (endLo, 0, (int) (sr * 0.3)), maxStep (endHi, 0, (int) (sr * 0.3)));
         auto knobs = run (sr, 20, { 0.0f, true, 0.0f }, sine (sr, 60.0, amp), 128, 2,
-                          [] (BassEngine& e, int blk) { const float v = (blk / 15) % 2 ? 1.0f : 0.0f; e.setParameters (v, true, v); });
+                          [] (BassEngine& e, int blk) { const float v = (blk / 15) % 2 ? 1.0f : 0.0f; e.setParameters (P ({ v, true, v })); });
         const float sKnob = maxStep (knobs, 0, (int) (sr * 0.3));
         check (sKnob < sEnds * 1.25f, "max sample jump when knobs jump 0<->100% (ratio < 1.25)", sKnob / sEnds);
     }
@@ -309,7 +337,7 @@ int main()
         // host sends a bigger block than announced
         {
             BassEngine e;
-            e.setParameters (1.0f, true, 1.0f);
+            e.setParameters (P ({ 1.0f, true, 1.0f }));
             e.prepare (sr, 64, 2);
             juce::AudioBuffer<float> big (2, 3000);
             for (int i = 0; i < 3000; ++i)
@@ -323,11 +351,150 @@ int main()
         check (allFinite (mono) && rms (mono, 0, 30000, 60000) > 0.05, "mono: works (rms)", rms (mono, 0, 30000, 60000));
     }
 
+
     //--------------------------------------------------------------------------
-    std::printf ("\n8) Performance\n");
+    std::printf ("\n8) SUB generator: adds an octave below\n");
+    {
+        const double amp = std::pow (10.0, -18.0 / 20.0);
+        const int from = (int) (sr * 0.8), to = (int) (sr * 1.6);
+        auto withSub = run (sr, 18, { 0.0f, true, 0.0f, 0, 1.0f }, sine (sr, 100.0, amp));
+        auto noSub   = run (sr, 18, { 0.0f, true, 0.0f, 0, 0.0f }, sine (sr, 100.0, amp));
+        auto subOff  = run (sr, 18, { 0.0f, false, 0.0f, 0, 1.0f }, sine (sr, 100.0, amp));
+        const double ref = tonePower (noSub, 0, sr, 100.0, from, to);
+        const double s50 = 10.0 * std::log10 (tonePower (withSub, 0, sr, 50.0, from, to) / ref);
+        const double n50 = 10.0 * std::log10 (tonePower (noSub, 0, sr, 50.0, from, to) / ref + 1e-30);
+        const double o50 = 10.0 * std::log10 (tonePower (subOff, 0, sr, 50.0, from, to) / ref + 1e-30);
+        check (s50 > -10.0 && s50 < 6.0, "SUB 100%: 50 Hz octave vs 100 Hz note (dB, -10..6)", s50);
+        check (n50 < -60.0, "SUB 0%: no octave below (dB < -60)", n50);
+        check (o50 < -60.0, "SUB with ganho OFF: no octave below (dB < -60)", o50);
+        auto subSilence = run (sr, 15, { 1.0f, true, 0.0f, 0, 1.0f }, [] (int, int) { return 0.0f; });
+        check (peakOf (subSilence) < 1.0e-6f, "SUB on silence: stays silent (peak)", peakOf (subSilence));
+    }
+
+    //--------------------------------------------------------------------------
+    std::printf ("\n9) FREQUENCIA moves the bass region\n");
+    {
+        Settings lo { 1.0f, true, 0.0f, 0, 0.0f, 60.0f };
+        Settings hi { 1.0f, true, 0.0f, 0, 0.0f, 250.0f };
+        const double gLo = gainDb (sr, 180.0, lo), gHi = gainDb (sr, 180.0, hi);
+        check (gHi > 3.0, "FREQ 250 Hz: 180 Hz gets boosted (dB > 3)", gHi);
+        check (gLo < 1.5, "FREQ 60 Hz: 180 Hz barely touched (dB < 1.5)", gLo);
+        const double k1 = gainDb (sr, 3000.0, hi);
+        check (std::abs (k1) < 0.5, "FREQ 250 Hz: 3 kHz untouched (dB, |x|<0.5)", k1);
+
+        const double amp = std::pow (10.0, -12.0 / 20.0);
+        auto steady = run (sr, 20, { 0.8f, true, 0.4f, 0, 0.3f, 250.0f }, sine (sr, 70.0, amp), 128);
+        auto sweep  = run (sr, 20, { 0.8f, true, 0.4f, 0, 0.3f, 60.0f }, sine (sr, 70.0, amp), 128, 2,
+                           [] (BassEngine& e, int blk) { Settings st { 0.8f, true, 0.4f, 0, 0.3f, (blk / 10) % 2 ? 250.0f : 60.0f };
+                                                         e.setParameters (P (st)); });
+        const float r = maxStep (sweep, 0, (int) (sr * 0.3)) / maxStep (steady, 0, (int) (sr * 0.3));
+        check (allFinite (sweep) && r < 1.6f, "FREQ jumping 60<->250 Hz: no clicks (ratio < 1.6)", r);
+    }
+
+    //--------------------------------------------------------------------------
+    std::printf ("\n10) GRAVE MONO\n");
+    {
+        const double amp = 0.2, tau = 2.0 * juce::MathConstants<double>::pi;
+        // low end fully out of phase (L = -R), plus a 3 kHz tone only on the left
+        auto gen = [=] (int ch, int n) {
+            const double lo = amp * std::sin (tau * 60.0 * n / sr) * (ch == 0 ? 1.0 : -1.0);
+            const double hi = ch == 0 ? amp * std::sin (tau * 3000.0 * n / sr) : 0.0;
+            return (float) (lo + hi); };
+        const int from = (int) (sr * 0.8), to = (int) (sr * 1.4);
+        auto off = run (sr, 15, { 0.0f, false, 0.0f, 0, 0.0f, 250.0f, false }, gen);
+        auto on  = run (sr, 15, { 0.0f, false, 0.0f, 0, 0.0f, 250.0f, true }, gen);
+        const double lowOff = 10.0 * std::log10 (tonePower (off, 0, sr, 60.0, from, to));
+        const double lowOn  = 10.0 * std::log10 (tonePower (on, 0, sr, 60.0, from, to) + 1e-30);
+        check (lowOff - lowOn > 40.0, "MONO on: out-of-phase bass collapses to mono (dB drop > 40)", lowOff - lowOn);
+        const double hiL = 10.0 * std::log10 (tonePower (on, 0, sr, 3000.0, from, to) / tonePower (off, 0, sr, 3000.0, from, to));
+        const double hiR = 10.0 * std::log10 (tonePower (on, 1, sr, 3000.0, from, to) / tonePower (off, 0, sr, 3000.0, from, to) + 1e-30);
+        check (std::abs (hiL) < 0.2, "MONO on: highs keep their stereo (left, dB)", hiL);
+        check (hiR < -40.0, "MONO on: highs do not leak to the right (dB < -40)", hiR);
+    }
+
+    //--------------------------------------------------------------------------
+    std::printf ("\n11) MIX and SAIDA\n");
+    {
+        Settings dryOnly { 1.0f, true, 1.0f, 2, 1.0f, 150.0f, true, 0.0f };
+        for (double f : { 50.0, 110.0, 1000.0 })
+        {
+            const double g = gainDb (sr, f, dryOnly);
+            char label[96];
+            std::snprintf (label, sizeof label, "MIX 0%% (all maxed): gain at %5.0f Hz (dB, |x|<0.1)", f);
+            check (std::abs (g) < 0.1, label, g);
+        }
+        // half mix must sit between dry and wet, never dip (phase cancellation)
+        for (double f : { 80.0, 110.0, 140.0 })
+        {
+            Settings wet { 1.0f, true, 0.0f, 0, 0.0f, 110.0f, false, 1.0f };
+            Settings half = wet; half.mix = 0.5f;
+            const double gw = gainDb (sr, f, wet), gh = gainDb (sr, f, half);
+            char label[96];
+            std::snprintf (label, sizeof label, "MIX 50%% at %4.0f Hz: between dry (0) and wet (%.1f)", f, gw);
+            check (gh > -0.1 && gh < gw + 0.1, label, gh);
+        }
+        Settings quiet { 0.0f, false, 0.0f, 0, 0.0f, 110.0f, false, 1.0f, -6.0f };
+        const double g = gainDb (sr, 1000.0, quiet);
+        check (std::abs (g + 6.0) < 0.1, "SAIDA -6 dB: gain (dB, -6 +/- 0.1)", g);
+        Settings loud = quiet; loud.out = 6.0f;
+        const double g2 = gainDb (sr, 1000.0, loud);
+        check (std::abs (g2 - 6.0) < 0.1, "SAIDA +6 dB: gain (dB, 6 +/- 0.1)", g2);
+    }
+
+    //--------------------------------------------------------------------------
+    std::printf ("\n12) Saturation types: Valvula / Fita / Fuzz\n");
+    {
+        const double amp = std::pow (10.0, -12.0 / 20.0);
+        const int from = (int) (sr * 0.8), to = (int) (sr * 1.4);
+        auto clean = run (sr, 15, { 0.0f, false, 0.0f }, sine (sr, 80.0, amp));
+        const char* names[] = { "Valvula", "Fita", "Fuzz" };
+        for (int t = 0; t < 3; ++t)
+        {
+            auto out = run (sr, 15, { 0.0f, false, 1.0f, t }, sine (sr, 80.0, amp));
+            const double lvl = toDb (rms (out, 0, from, to) / rms (clean, 0, from, to));
+            const double thd = thdDb (out, sr, 80.0, from, to);
+            char label[96];
+            std::snprintf (label, sizeof label, "%-8s 100%%: level vs clean (dB, |x|<1.5)", names[t]);
+            check (allFinite (out) && std::abs (lvl) < 1.5, label, lvl);
+            std::snprintf (label, sizeof label, "%-8s 100%%: harmonics present (THD dB > -30)", names[t]);
+            check (thd > -30.0, label, thd);
+        }
+        auto steady = run (sr, 20, { 0.5f, true, 0.7f, 2 }, sine (sr, 60.0, amp), 128);
+        auto sw = run (sr, 20, { 0.5f, true, 0.7f, 0 }, sine (sr, 60.0, amp), 128, 2,
+                       [] (BassEngine& e, int blk) { Settings st { 0.5f, true, 0.7f, (blk / 8) % 3 }; e.setParameters (P (st)); });
+        const float r = maxStep (sw, 0, (int) (sr * 0.3)) / maxStep (steady, 0, (int) (sr * 0.3));
+        check (r < 1.3f, "switching type while playing: no clicks (ratio < 1.3)", r);
+    }
+
+    //--------------------------------------------------------------------------
+    std::printf ("\n13) Meters\n");
     {
         BassEngine e;
-        e.setParameters (1.0f, true, 1.0f);
+        e.setParameters (P ({ 1.0f, true, 0.0f }));
+        e.prepare (sr, 512, 2);
+        juce::AudioBuffer<float> buf (2, 512);
+        float gr = 0, outPk = 0, inPk = 0;
+        for (int blk = 0; blk < 100; ++blk)
+        {
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 512; ++i)
+                    buf.setSample (c, i, 0.5f * std::sin (2.0f * juce::MathConstants<float>::pi * 60.0f * (float) (blk * 512 + i) / (float) sr));
+            e.process (buf);
+            gr = juce::jmax (gr, e.readGainReductionDb());
+            outPk = juce::jmax (outPk, e.readOutputPeak());
+            inPk = juce::jmax (inPk, e.readInputPeak());
+        }
+        check (std::abs (inPk - 0.5f) < 0.01f, "input meter reads the input peak (0.5)", inPk);
+        check (outPk > 0.3f && outPk <= 1.0f, "output meter reads a sane peak", outPk);
+        check (gr > 1.0f, "compressor meter shows gain reduction on loud bass (dB > 1)", gr);
+    }
+
+    //--------------------------------------------------------------------------
+    std::printf ("\n14) Performance\n");
+    {
+        BassEngine e;
+        Settings all { 1.0f, true, 1.0f, 2, 1.0f, 150.0f, true, 0.7f, 0.0f };
+        e.setParameters (P (all));
         e.prepare (sr, 512, 2);
         juce::AudioBuffer<float> buf (2, 512);
         const int blocks = (int) (sr * 10 / 512); // 10 s of audio

@@ -1,8 +1,8 @@
-// Hazzard Bass - preview generator (made by Hazzard)
+// Subforge - preview generator (made by Hazzard)
 // Renders the plugin window to a PNG and processes a demo bass line to WAV
 // files (dry / default / max), so the result can be seen and heard without a DAW.
 //
-// usage: HazzardBassPreview <output-folder>
+// usage: SubforgePreview <output-folder>
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
@@ -67,14 +67,10 @@ void writeWav (const juce::File& f, const juce::AudioBuffer<float>& b, double sr
     }
 }
 
-juce::AudioBuffer<float> processWith (const juce::AudioBuffer<float>& in, double sr,
-                                      float bass, bool on, float sat)
+juce::AudioBuffer<float> processWith (const juce::AudioBuffer<float>& in, double sr, int preset)
 {
-    HazzardBassProcessor p;
-    p.apvts.getParameter (ParamIDs::bass)->setValueNotifyingHost (bass / 100.0f);
-    p.apvts.getParameter (ParamIDs::boostOn)->setValueNotifyingHost (on ? 1.0f : 0.0f);
-    p.apvts.getParameter (ParamIDs::saturation)->setValueNotifyingHost (sat / 100.0f);
-
+    SubforgeProcessor p;
+    p.setCurrentProgram (preset);
     const int block = 512;
     p.setPlayConfigDetails (2, 2, sr, block);
     p.prepareToPlay (sr, block);
@@ -114,12 +110,11 @@ int main (int argc, char** argv)
     outDir.createDirectory();
 
     // ---- screenshots ------------------------------------------------------
-    auto shot = [&] (float bass, bool on, float sat, const juce::String& name)
+    auto shot = [&] (int preset, bool on, const juce::String& name)
     {
-        HazzardBassProcessor p;
-        p.apvts.getParameter (ParamIDs::bass)->setValueNotifyingHost (bass / 100.0f);
+        SubforgeProcessor p;
+        p.setCurrentProgram (preset);
         p.apvts.getParameter (ParamIDs::boostOn)->setValueNotifyingHost (on ? 1.0f : 0.0f);
-        p.apvts.getParameter (ParamIDs::saturation)->setValueNotifyingHost (sat / 100.0f);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
         auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
         auto f = outDir.getChildFile (name);
@@ -128,17 +123,20 @@ int main (int argc, char** argv)
         juce::PNGImageFormat().writeImageToStream (img, fos);
         std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
     };
-    shot (65.0f, true, 40.0f, "preview-on.png");
-    shot (65.0f, false, 40.0f, "preview-off.png");
+    shot (1, true, "preview-on.png");
+    shot (1, false, "preview-off.png");
 
-    // ---- audio ------------------------------------------------------------
+    // ---- audio: one file per preset -----------------------------------------
     const double sr = 48000.0;
     auto dry = makeDemoBass (sr, 8.0);
-    writeWav (outDir.getChildFile ("1-original.wav"), dry, sr);
-    writeWav (outDir.getChildFile ("2-hazzard-padrao.wav"), processWith (dry, sr, 50.0f, true, 25.0f), sr);
-    writeWav (outDir.getChildFile ("3-hazzard-grave-max.wav"), processWith (dry, sr, 100.0f, true, 0.0f), sr);
-    writeWav (outDir.getChildFile ("4-hazzard-saturacao-max.wav"), processWith (dry, sr, 0.0f, false, 100.0f), sr);
-    writeWav (outDir.getChildFile ("5-hazzard-tudo-max.wav"), processWith (dry, sr, 100.0f, true, 100.0f), sr);
+    writeWav (outDir.getChildFile ("00-original.wav"), dry, sr);
+    SubforgeProcessor names;
+    for (int i = 0; i < names.getNumPrograms(); ++i)
+    {
+        auto fileName = juce::String (i + 1).paddedLeft ('0', 2) + "-"
+                      + juce::File::createLegalFileName (names.getProgramName (i)).replaceCharacter (' ', '-') + ".wav";
+        writeWav (outDir.getChildFile (fileName), processWith (dry, sr, i), sr);
+    }
     std::printf ("wrote audio previews\n");
     return 0;
 }

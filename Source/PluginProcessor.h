@@ -8,13 +8,25 @@ namespace ParamIDs
     inline constexpr auto bass       = "bass";
     inline constexpr auto boostOn    = "boostOn";
     inline constexpr auto saturation = "saturation";
+    inline constexpr auto satType    = "satType";
+    inline constexpr auto sub        = "sub";
+    inline constexpr auto freq       = "freq";
+    inline constexpr auto mono       = "mono";
+    inline constexpr auto mix        = "mix";
+    inline constexpr auto output     = "output";
 }
 
-class HazzardBassProcessor : public juce::AudioProcessor
+struct FactoryPreset
+{
+    const char* name;
+    float bass; bool on; float sat; int type; float sub; float freq; bool mono; float mix; float out;
+};
+
+class SubforgeProcessor : public juce::AudioProcessor
 {
 public:
-    HazzardBassProcessor();
-    ~HazzardBassProcessor() override = default;
+    SubforgeProcessor();
+    ~SubforgeProcessor() override = default;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -31,24 +43,37 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return "Default"; }
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return currentProgram; }
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    BassEngine& getEngine() noexcept { return engine; }
+
+    static const juce::StringArray& satTypeNames();
+
     juce::AudioProcessorValueTreeState apvts;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    BassParams readParams() const noexcept;
 
     BassEngine engine;
-    std::atomic<float>* bassParam = nullptr;
-    std::atomic<float>* boostParam = nullptr;
-    std::atomic<float>* satParam = nullptr;
+    int currentProgram = 0;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HazzardBassProcessor)
+    std::atomic<float>* pBass = nullptr;
+    std::atomic<float>* pOn = nullptr;
+    std::atomic<float>* pSat = nullptr;
+    std::atomic<float>* pType = nullptr;
+    std::atomic<float>* pSub = nullptr;
+    std::atomic<float>* pFreq = nullptr;
+    std::atomic<float>* pMono = nullptr;
+    std::atomic<float>* pMix = nullptr;
+    std::atomic<float>* pOut = nullptr;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SubforgeProcessor)
 };

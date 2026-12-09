@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(HazzardBass VERSION 1.0.0 LANGUAGES C CXX)
+project(Subforge VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,14 +19,14 @@ FetchContent_Declare(
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-juce_add_plugin(HazzardBass
+juce_add_plugin(Subforge
     COMPANY_NAME                "Hazzard"
     COMPANY_WEBSITE             ""
-    BUNDLE_ID                   "com.hazzard.hazzardbass"
+    BUNDLE_ID                   "com.hazzard.subforge"
     PLUGIN_MANUFACTURER_CODE    Hzrd
-    PLUGIN_CODE                 HzBs
-    PRODUCT_NAME                "Hazzard Bass"
-    DESCRIPTION                 "Bass enhancer and saturator - made by Hazzard"
+    PLUGIN_CODE                 Sbfg
+    PRODUCT_NAME                "Subforge"
+    DESCRIPTION                 "Bass enhancer, sub generator and saturator - made by Hazzard"
     FORMATS                     VST3
     IS_SYNTH                    FALSE
     NEEDS_MIDI_INPUT            FALSE
@@ -36,18 +36,18 @@ juce_add_plugin(HazzardBass
     COPY_PLUGIN_AFTER_BUILD     FALSE
     VST3_CATEGORIES             Fx Distortion EQ)
 
-target_sources(HazzardBass PRIVATE
+target_sources(Subforge PRIVATE
     Source/BassEngine.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp)
 
-target_compile_definitions(HazzardBass PUBLIC
+target_compile_definitions(Subforge PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
-target_link_libraries(HazzardBass
+target_link_libraries(Subforge
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp
@@ -58,40 +58,40 @@ target_link_libraries(HazzardBass
 
 if (HAZZARD_BUILD_TESTS)
     enable_testing()
-    juce_add_console_app(HazzardBassTests PRODUCT_NAME "HazzardBassTests")
-    target_sources(HazzardBassTests PRIVATE
+    juce_add_console_app(SubforgeTests PRODUCT_NAME "SubforgeTests")
+    target_sources(SubforgeTests PRIVATE
         tests/EngineTests.cpp
         Source/BassEngine.cpp)
-    target_include_directories(HazzardBassTests PRIVATE Source)
-    target_compile_definitions(HazzardBassTests PRIVATE
+    target_include_directories(SubforgeTests PRIVATE Source)
+    target_compile_definitions(SubforgeTests PRIVATE
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0)
-    target_link_libraries(HazzardBassTests
+    target_link_libraries(SubforgeTests
         PRIVATE
             juce::juce_audio_basics
             juce::juce_dsp
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
-    add_test(NAME HazzardBassTests COMMAND HazzardBassTests)
+    add_test(NAME SubforgeTests COMMAND SubforgeTests)
 endif()
 
 option(HAZZARD_BUILD_PREVIEW "Build the screenshot / audio preview tool" OFF)
 
 if (HAZZARD_BUILD_PREVIEW)
-    juce_add_console_app(HazzardBassPreview PRODUCT_NAME "HazzardBassPreview")
-    target_sources(HazzardBassPreview PRIVATE
+    juce_add_console_app(SubforgePreview PRODUCT_NAME "SubforgePreview")
+    target_sources(SubforgePreview PRIVATE
         tools/Preview.cpp
         Source/BassEngine.cpp
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp)
-    target_include_directories(HazzardBassPreview PRIVATE Source)
-    target_compile_definitions(HazzardBassPreview PRIVATE
+    target_include_directories(SubforgePreview PRIVATE Source)
+    target_compile_definitions(SubforgePreview PRIVATE
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
-        JucePlugin_Name="Hazzard Bass"
+        JucePlugin_Name="Subforge"
         JucePlugin_VersionString="${PROJECT_VERSION}")
-    target_link_libraries(HazzardBassPreview
+    target_link_libraries(SubforgePreview
         PRIVATE
             juce::juce_audio_utils
             juce::juce_dsp
